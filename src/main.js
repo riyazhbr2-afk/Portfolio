@@ -60,18 +60,13 @@ else {
   root.classList.add("has3d");
   stage.renderOnce();
   requestAnimationFrame(() => $("#loader").classList.add("done"));
-  // only render while a see-through section is on screen
-  const visible = new Set();
-  const seeObs = new IntersectionObserver((entries) => {
-    entries.forEach((e) => (e.isIntersecting ? visible.add(e.target) : visible.delete(e.target)));
-    stage.state.visible = visible.size > 0;
-    visible.size ? stage.start() : stage.stop();
-  });
-  document.querySelectorAll(".see").forEach((s) => seeObs.observe(s));
+  // the studio stays faintly behind every section, so the stage always renders
+  stage.start();
 }
 if (!stage) $("#loader").classList.add("done");
 
-// the hint fades after the first move
+// the hint fades after the first move; touch screens get touch wording
+if (matchMedia("(hover: none)").matches) $("#hint").textContent = "Touch the screen and Kai looks. Tap Kai to say hi.";
 window.addEventListener("pointermove", () => $("#hint").classList.add("seen"), { once: true, passive: true });
 
 /* ---------- 3D tilt on cards and screenshots ---------- */
@@ -110,29 +105,29 @@ if (!reduced) {
     onUpdate: (st) => { const n = Math.round(st.progress * words.length); words.forEach((w, i) => (w.style.opacity = i < n ? 1 : 0.2)); },
   });
 
-  // the 3D camera: hero shot -> full body for skills -> contact shot
+  // the 3D camera: hero shot -> Kai beside the skills -> contact shot
   if (stage) {
     ScrollTrigger.create({ trigger: ".about", start: "top bottom", end: "bottom top", scrub: true, onUpdate: (st) => (stage.state.p1 = st.progress) });
     ScrollTrigger.create({ trigger: "#contact", start: "top bottom", end: "top 25%", scrub: true, refreshPriority: -1, onUpdate: (st) => (stage.state.p3 = st.progress), onEnter: () => setTimeout(() => stage.wave(), 500) });
   }
 
-  // skills: pin, turn Kai a full circle, step through the five skills
+  // skills: pin, step through the five skills; Kai's orb shows each one
   const steps = gsap.utils.toArray(".turn-steps li");
   const dots = gsap.utils.toArray(".turn-dots i");
-  const views = gsap.utils.toArray(".tv");
   let current = 0;
   const show = (i) => {
     if (i === current) return;
     const dir = i > current ? 1 : -1;
     gsap.to(steps[current], { opacity: 0, y: -18 * dir, duration: 0.3, overwrite: true });
     gsap.fromTo(steps[i], { opacity: 0, y: 18 * dir }, { opacity: 1, y: 0, duration: 0.5, delay: 0.1, overwrite: true, ease: "power3.out" });
-    if (!stage) { gsap.to(views[current], { opacity: 0, duration: 0.35 }); gsap.to(views[i], { opacity: 1, duration: 0.45 }); }
     dots.forEach((d, k) => d.classList.toggle("on", k === i));
     current = i;
+    if (stage) stage.state.step = i;
   };
   ScrollTrigger.create({
     trigger: ".turn-pin", start: "top top", end: () => "+=" + innerHeight * 3.2, pin: true, scrub: true,
-    onUpdate: (st) => { if (stage) stage.state.turn = st.progress; show(Math.min(steps.length - 1, Math.floor(st.progress * steps.length))); },
+    onEnter: () => stage && (stage.state.step = current), onEnterBack: () => stage && (stage.state.step = current),
+    onUpdate: (st) => { show(Math.min(steps.length - 1, Math.floor(st.progress * steps.length))); },
   });
 
   gsap.from(".slot", { opacity: 0, y: 40, stagger: 0.12, duration: 1, ease: "power3.out", scrollTrigger: { trigger: ".more", start: "top 85%" } });
