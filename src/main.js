@@ -121,7 +121,7 @@ if (!reduced) {
   gsap.from(".hero-copy > *", { opacity: 0, y: 28, duration: 1.2, stagger: 0.1, delay: 0.5, ease: "power3.out" });
 
   // the robot drifts back and dims as you leave the hero
-  gsap.to(".hero-stage", { yPercent: -12, opacity: 0.25, ease: "none", scrollTrigger: { trigger: ".hero", start: "top top", end: "bottom top", scrub: true } });
+  gsap.to(".robot", { yPercent: 8, scale: 0.94, ease: "none", scrollTrigger: { trigger: ".hero", start: "top top", end: "bottom top", scrub: true } });
   gsap.to(".scroll-cue", { opacity: 0, ease: "none", scrollTrigger: { trigger: ".hero", start: "top top", end: "15% top", scrub: true } });
   gsap.to(".hero-copy", { y: -60, opacity: 0, ease: "none", scrollTrigger: { trigger: ".hero", start: "40% top", end: "bottom top", scrub: true } });
 
