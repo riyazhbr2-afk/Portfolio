@@ -7,7 +7,7 @@ import { initStage } from "./stage.js";
    EDIT ME: your details. Everything marked here shows on the site.
    ================================================================ */
 const SITE = {
-  name: "Your name",              // TODO: your name
+  name: "Kinetix AI",
   email: "you@example.com",       // TODO: the email to show
   links: [                        // TODO: your profiles (remove any you don't use)
     { label: "LinkedIn", href: "https://www.linkedin.com/" },
