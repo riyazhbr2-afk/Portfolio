@@ -54,6 +54,7 @@ export function initStage(canvas, { reduced, mobile }) {
     introAt: (t) => { if (intro) { intro.run = false; intro.t = t; } },   // pin the intro at t seconds
     introState: () => intro && { t: intro.t, run: intro.run, ready: !!intro.ready },
     hideKai: (v = true) => { lion.visible = !v; },
+    floaters: () => F.debug(),
     kaiPose: () => ({ yaw: +lion.rotation.y.toFixed(2), at: lion.position.toArray().map((x) => +x.toFixed(2)), cam: camera.position.toArray().map((x) => +x.toFixed(2)) }),
     // what the pointer at (x, y) will be over once the eased camera has settled there
     hitAt: (x, y) => { const c = camera.clone(); const k = Math.min(1, (cur.cam.distanceTo(cur.lion) / 5.4) ** 2); c.position.set(cur.cam.x + x * PAR_X * k, cur.cam.y + y * PAR_Y * k, cur.cam.z); c.lookAt(cur.look); return room.hitTest(c, x, y); },
@@ -141,7 +142,7 @@ export function initStage(canvas, { reduced, mobile }) {
   let lampsW = null;                    // the lamps in world space
   let intro = null;                     // { t, run, onTime, done }
   const ss = (a, b, x) => { const u = clamp01((x - a) / (b - a)); return u * u * (3 - 2 * u); };
-  const orbP = new THREE.Vector3(), cA = new THREE.Vector3(), cB = new THREE.Vector3(), lA = new THREE.Vector3(), lB = new THREE.Vector3(), kpos = new THREE.Vector3();
+  const camRight = new THREE.Vector3(), orbP = new THREE.Vector3(), cA = new THREE.Vector3(), cB = new THREE.Vector3(), lA = new THREE.Vector3(), lB = new THREE.Vector3(), kpos = new THREE.Vector3();
   // the intro starts once the studio and Kai have loaded (Kai is on screen from the first second)
   let kaiLoaded = false; K.ready.then(() => { kaiLoaded = true; });
   const readyAll = () => new Promise((res) => {
@@ -253,7 +254,20 @@ export function initStage(canvas, { reduced, mobile }) {
       } else K.pointAt(null);
     }
     F.setNarrow(narrow);
-    F.update(rawDt, t, { show: floatShow * (intro ? THREE.MathUtils.clamp((intro.t - CUT) / 0.8, 0, 1) : 1), px: par.x, py: par.y, reduced, camera });
+    // the floating objects drift around the screen and keep off Kai's face, his orb and the logo
+    const fShow = floatShow * (intro ? THREE.MathUtils.clamp((intro.t - CUT) / 0.8, 0, 1) : 1);
+    const avoid = [];
+    if (fShow > 0.01) {
+      const toPx = (w, rw) => {   // a world point and a world radius, as a circle in pixels
+        cA.copy(w).project(camera); cB.copy(w).addScaledVector(camRight.setFromMatrixColumn(camera.matrixWorld, 0), rw).project(camera);
+        return { x: (cA.x + 1) / 2 * innerWidth, y: (1 - cA.y) / 2 * innerHeight, r: Math.abs(cB.x - cA.x) / 2 * innerWidth };
+      };
+      K.head.getWorldPosition(lA); lA.y += 0.12 * lion.scale.x; avoid.push({ ...toPx(lA, 0.88 * lion.scale.x), k: 1.4 });   // his face and mane
+      K.orbWorld(lB); avoid.push({ ...toPx(lB, 0.34 * lion.scale.x), k: 0.8 });
+      const sr = room.signRect(camera); if (sr) avoid.push({ rect: sr, k: 1.1 });
+    }
+    F.update(rawDt, t, { show: fShow, px: par.x, py: par.y, reduced, camera, avoid,
+      pointer: { has: pointer.has, x: (pointer.x + 1) / 2 * innerWidth, y: (1 - pointer.y) / 2 * innerHeight } });
 
     let light = 1;
     if (intro) {

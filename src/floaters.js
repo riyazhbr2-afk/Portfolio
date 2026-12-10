@@ -4,8 +4,10 @@ import * as THREE from "three";
 // gears (operations automation), a chat bubble (AI agents), a funnel (lead capture),
 // a lightning bolt (triggered workflows), a pipeline board (the CRM), an envelope (email automation),
 // a bar chart (reports), a calendar (bookings) and a chip (the AI models).
-// They bob, lean toward the cursor, light up and show their name on hover, and play
-// their own little animation on click. Positions are in Kai's own space, so they move with him.
+// They drift freely around the screen, each on its own path, pushing off one another so they never
+// overlap, and steering around the text, the buttons, Kai's face, his orb and the logo. Under the cursor
+// they slow down, so they can be hovered and clicked. They lean toward the cursor, light up and show
+// their name on hover, and play their own little animation on click.
 
 const ss = (a, b, x) => { const u = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
 
@@ -36,7 +38,8 @@ export function createFloaters() {
     const hit = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); root.add(hit);
     const parts = build(body) || {};
     group.add(root);
-    const it = { key, label, root, body, glow: g, hit, parts, place, phase: items.length * 1.7, hover: 0, kick: 0, show: 0, pos: new THREE.Vector3() };
+    const it = { key, label, root, body, glow: g, hit, parts, place, phase: items.length * 1.7, hover: 0, kick: 0, show: 0, pos: new THREE.Vector3(),
+      x: 0, y: 0, vx: 0, vy: 0, seeded: false };
     hit.userData.item = it; items.push(it); return it;
   };
 
@@ -51,7 +54,7 @@ export function createFloaters() {
     const hub = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.012, 8, 24), orange); big.add(hub);
     const small = new THREE.Mesh(ext(gearShape(0.09, 6, 0.025), 0.04), orange); small.position.set(0.19, 0.11, 0.01); b.add(small);
     return { big, small };
-  }, { d: [1.74, 1.62, -0.1], m: [-0.78, 1.5, 0.25] });
+  }, { d: true, m: true });
 
   // chat bubble with typing dots: AI agents
   add("bubble", "AI agents", (b) => {
@@ -59,7 +62,7 @@ export function createFloaters() {
     const shell = new THREE.Mesh(ext(s, 0.035), ivory); b.add(shell);
     const dots = [0, 1, 2].map((i) => { const d = new THREE.Mesh(new THREE.SphereGeometry(0.026, 16, 12), orange); d.position.set(-0.08 + i * 0.08, 0.02, 0.04); b.add(d); return d; });
     return { dots };
-  }, { d: [0.95, 1.95, 0.1], m: [-0.45, 2.6, 0.3] });
+  }, { d: true, m: true });
 
   // funnel with leads dropping through: lead capture
   add("funnel", "Lead capture", (b) => {
@@ -70,14 +73,14 @@ export function createFloaters() {
     const leads = [0, 1, 2].map(() => { const l = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 10), hot); b.add(l); return l; });
     b.rotation.x = 0.35;
     return { leads };
-  }, { d: null, m: null });
+  }, { d: true, m: false });
 
   // lightning bolt: triggered workflows
   add("bolt", "Triggered workflows", (b) => {
     const s = new THREE.Shape(); [[0.03, 0.2], [-0.09, -0.01], [-0.01, -0.01], [-0.05, -0.2], [0.1, 0.04], [0.02, 0.04], [0.07, 0.2]].forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y));
     const bolt = new THREE.Mesh(ext(s, 0.04, 0.008), orange.clone()); b.add(bolt);
     return { bolt };
-  }, { d: [1.2, 2.5, 0.1], m: [0.68, 2.72, 0.2] });
+  }, { d: true, m: true });
 
   // pipeline board: the CRM (a lead card hops from New to Won)
   add("pipeline", "CRM pipeline", (b) => {
@@ -86,7 +89,7 @@ export function createFloaters() {
     [[3, 0], [2, 1], [1, 2]].forEach(([n, col]) => { for (let i = 0; i < n; i++) { const c = new THREE.Mesh(cardG, ivory); c.position.set(-0.13 + col * 0.13, 0.08 - i * 0.065, 0.025); b.add(c); } });
     const lead = new THREE.Mesh(cardG, orange); lead.position.set(-0.13, -0.11, 0.03); b.add(lead);
     return { lead };
-  }, { d: [1.68, 2.02, -0.1], m: null });
+  }, { d: true, m: false });
 
   // envelope with a letter sliding out: email automation
   add("mail", "Email automation", (b) => {
@@ -97,7 +100,7 @@ export function createFloaters() {
     letter.position.z = -0.005; b.add(letter);
     for (let i = 0; i < 3; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.16 - i * 0.03, 0.012, 0.002), ink); l.position.set(-0.03, 0.04 - i * 0.03, 0.004); letter.add(l); }
     return { letter, flap };
-  }, { d: [1.66, 1.16, 0.05], m: [0.72, 1.55, 0.25] });
+  }, { d: true, m: true });
 
   // bar chart that grows: reports and growth
   add("chart", "Reports and growth", (b) => {
@@ -109,7 +112,7 @@ export function createFloaters() {
     const arrowS = new THREE.Shape(); arrowS.moveTo(0, 0.05); arrowS.lineTo(0.04, 0); arrowS.lineTo(-0.04, 0); arrowS.lineTo(0, 0.05);
     const arrow = new THREE.Mesh(ext(arrowS, 0.02, 0.004), orange); b.add(arrow);
     return { bars, arrow };
-  }, { d: [-0.25, 2.66, -0.2], m: null });
+  }, { d: true, m: true });
 
   // calendar page that flips: bookings and scheduling
   add("calendar", "Bookings", (b) => {
@@ -120,7 +123,7 @@ export function createFloaters() {
     for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { const d = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.003), r === 1 && c === 2 ? orange : ink); d.position.set(-0.075 + c * 0.05, -0.04 - r * 0.05, 0.003); page.add(d); }
     for (const x of [-0.07, 0.07]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.005, 8, 16), ink); ring.position.set(x, 0.15, 0.02); b.add(ring); }
     return { page };
-  }, { d: null, m: null });
+  }, { d: true, m: false });
 
   // a chip with a pulsing core: the AI models underneath
   add("chip", "AI models", (b) => {
@@ -132,13 +135,33 @@ export function createFloaters() {
       pin.position.set(Math.cos(a) * 0.13 - Math.sin(a) * o, Math.sin(a) * 0.13 + Math.cos(a) * o, 0); pin.rotation.z = a + Math.PI / 2; b.add(pin);
     }
     return { core };
-  }, { d: null, m: [-0.72, 0.95, 0.3] });
+  }, { d: true, m: true });
 
   // the name shown on hover
   const tip = document.createElement("div"); tip.className = "float-tip"; tip.setAttribute("aria-hidden", "true"); document.body.append(tip);
 
   let hovered = null, narrow = false;
-  const v = new THREE.Vector3();
+  const v = new THREE.Vector3(), wpos = new THREE.Vector3(), fwd = new THREE.Vector3(), gq = new THREE.Vector3();
+
+  // what they keep off, in pixels: the hero's words and buttons, the header, the hint (read a few times a second)
+  let rects = [], rectAt = -1;
+  const readRects = (now) => {
+    if (now - rectAt < 0.4 && now >= rectAt) return; rectAt = now; rects = [];
+    document.querySelectorAll(".hero-copy > *, .hero-side > *, header.top > *, #hint").forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && +getComputedStyle(el).opacity > 0.05 && r.bottom > 0 && r.top < innerHeight) rects.push(r);
+    });
+  };
+  // how far inside a margin m around rectangle r the point (x, y) is, and which way is out
+  const pushOut = (x, y, r, m) => {
+    const cx = Math.max(r.left, Math.min(x, r.right)), cy = Math.max(r.top, Math.min(y, r.bottom));
+    const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy);
+    if (d === 0) {   // inside: leave by the nearest side
+      const o = [x - r.left, r.right - x, y - r.top, r.bottom - y], i = o.indexOf(Math.min(...o));
+      return { dx: [-1, 1, 0, 0][i], dy: [0, 0, -1, 1][i], p: m + o[i] };
+    }
+    return d < m ? { dx: dx / d, dy: dy / d, p: m - d } : null;
+  };
 
   return {
     group,
@@ -154,24 +177,84 @@ export function createFloaters() {
       tip.classList.toggle("on", !!it); if (it) tip.textContent = it.label;
     },
     click(it) { if (it) it.kick = 1; },
+    debug: () => items.map((it) => ({ k: it.key, x: Math.round(it.x), y: Math.round(it.y), on: it.root.visible, s: +it.show.toFixed(2), seeded: it.seeded })),
     // show: 0..1 (landing page only); px, py: the eased pointer (-1..1)
-    update(dt, t, { show, px, py, reduced, camera }) {
+    // show: 0..1 (landing page only); px, py: the eased pointer (-1..1); pointer: the cursor in pixels;
+    // avoid: extra things to keep off, as circles { x, y, r, k } or rectangles { rect, k }, in pixels
+    update(dt, t, { show, px, py, reduced, camera, pointer, avoid = [] }) {
+      dt = Math.min(dt, 0.05);
+      const W = innerWidth, H = innerHeight;
+      const live = items.filter((it) => (narrow ? it.place.m : it.place.d));
+      if (show > 0.01) readRects(t);
+      // their size on screen (radius R), and the distance at which they float: a little in front of Kai
+      const R = (narrow ? 0.042 : 0.058) * H;
+      group.parent.getWorldPosition(gq); const D = Math.max(0.8, camera.position.distanceTo(gq) * 0.62);
+      camera.getWorldDirection(fwd);
+      const worldR = R / H * 2 * D * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      group.getWorldScale(gq); const gs = gq.x || 1;
+      // start each in a free spot, spread around the screen
+      if (show > 0.01) live.forEach((it) => {
+        if (it.seeded) return;
+        let best = null;
+        for (let n = 0; n < 60; n++) {
+          const x = R + 12 + Math.random() * (W - 2 * R - 24), y = R + 12 + Math.random() * (H - 2 * R - 24);
+          let bad = 0;
+          for (const r of rects) if (pushOut(x, y, r, R + 10)) bad += 3;
+          for (const o of avoid) if (o.rect ? pushOut(x, y, o.rect, R) : Math.hypot(x - o.x, y - o.y) < o.r + R) bad += 2;
+          for (const j of live) if (j.seeded && Math.hypot(x - j.x, y - j.y) < 2.6 * R) bad += 1;
+          if (!best || bad < best.bad) best = { x, y, bad };
+          if (bad === 0) break;
+        }
+        Object.assign(it, { x: best.x, y: best.y, vx: 0, vy: 0, seeded: true });
+      });
+      live.forEach((it) => {
+        if (!it.seeded) return;
+        let fx = 0, fy = 0;
+        // wander: a slowly turning heading of its own
+        if (!reduced) { const a = it.phase * 2.3 + t * 0.11 + Math.sin(t * 0.21 + it.phase) * 1.8; fx += Math.cos(a) * 24; fy += Math.sin(a) * 24; }
+        // keep apart from each other
+        for (const j of live) {
+          if (j === it || !j.seeded) continue;
+          const dx = it.x - j.x, dy = it.y - j.y, d = Math.hypot(dx, dy) || 1, m = 2.4 * R;
+          if (d < m) { const p = (m - d) / m; fx += dx / d * p * 300; fy += dy / d * p * 300; }
+        }
+        // keep off the words, buttons and header, then Kai's face, the orb and the logo
+        for (const r of rects) { const o = pushOut(it.x, it.y, r, R + 14); if (o) { fx += o.dx * o.p * 10; fy += o.dy * o.p * 10; } }
+        for (const o of avoid) {
+          const k = (o.k ?? 1) * 8;
+          if (o.rect) { const q = pushOut(it.x, it.y, o.rect, R + 8); if (q) { fx += q.dx * q.p * k; fy += q.dy * q.p * k; } }
+          else { const dx = it.x - o.x, dy = it.y - o.y, d = Math.hypot(dx, dy) || 1, m = o.r + R; if (d < m) { fx += dx / d * (m - d) * k; fy += dy / d * (m - d) * k; } }
+        }
+        // and on the screen
+        const m = R + 10;
+        if (it.x < m) fx += (m - it.x) * 10; if (it.x > W - m) fx -= (it.x - W + m) * 10;
+        if (it.y < m) fy += (m - it.y) * 10; if (it.y > H - m) fy -= (it.y - H + m) * 10;
+        it.vx += fx * dt; it.vy += fy * dt;
+        // drag: more under the cursor (so it can be caught) and with reduced motion
+        const near = pointer && pointer.has && Math.hypot(pointer.x - it.x, pointer.y - it.y) < R * 1.8;
+        const drag = Math.exp(-(near ? 6 : reduced ? 8 : 1.1) * dt); it.vx *= drag; it.vy *= drag;
+        const sp = Math.hypot(it.vx, it.vy), max = reduced ? 30 : 70;
+        if (sp > max) { it.vx *= max / sp; it.vy *= max / sp; }
+        it.x += it.vx * dt; it.y += it.vy * dt;
+      });
       items.forEach((it, i) => {
-        const place = narrow ? it.place.m : it.place.d;
-        const want = place ? ss(i * 0.12, i * 0.12 + 0.5, show) : 0;
+        const on = narrow ? it.place.m : it.place.d;
+        const want = on ? ss(i * 0.12, i * 0.12 + 0.5, show) : 0;
         it.show += (want - it.show) * Math.min(1, dt * 6);
-        it.root.visible = it.show > 0.01;
+        it.root.visible = it.show > 0.01 && it.seeded;
         if (!it.root.visible) return;
         it.hover += ((it === hovered ? 1 : 0) - it.hover) * Math.min(1, dt * 8);
         it.kick = Math.max(0, it.kick - dt * 0.8);
-        const bob = reduced ? 0 : Math.sin(t * 0.9 + it.phase) * 0.05;
-        // drift a little away from the cursor's side, and lift toward the viewer on hover
-        it.root.position.set(place[0] - px * 0.06, place[1] + bob - py * 0.04, place[2] + it.hover * 0.12);
+        const bob = reduced ? 0 : Math.sin(t * 0.9 + it.phase) * 0.1 * R;
+        // from its spot on the screen to a point D in front of the camera, in the group's own space
+        v.set(it.x / W * 2 - 1, -((it.y + bob) / H) * 2 + 1, 0.5).unproject(camera).sub(camera.position).normalize();
+        wpos.copy(camera.position).addScaledVector(v, D / Math.max(0.2, v.dot(fwd))).addScaledVector(fwd, -it.hover * 0.15);
+        group.worldToLocal(wpos); it.root.position.copy(wpos);
         const pop = it.show * (1 + it.hover * 0.14 + Math.sin(it.kick * Math.PI) * 0.12);
-        it.root.scale.setScalar(Math.max(0.001, pop * (narrow ? 0.9 : 0.82)));   // the hero camera is close to Kai
+        it.root.scale.setScalar(Math.max(0.001, pop * worldR / 0.2 / gs));   // about 2R across on screen
         // lean toward the cursor
         const sway = reduced ? 0 : Math.sin(t * 0.6 + it.phase) * 0.12;
-        it.body.rotation.y += ((px * 0.5 + sway - 0.25 * Math.sign(place[0])) - it.body.rotation.y) * Math.min(1, dt * 3);
+        it.body.rotation.y += ((px * 0.5 + sway - 0.25 * Math.sign(it.x - W / 2)) - it.body.rotation.y) * Math.min(1, dt * 3);
         it.body.rotation.z += ((-py * 0.15 + (reduced ? 0 : Math.sin(t * 0.7 + it.phase) * 0.06)) - it.body.rotation.z) * Math.min(1, dt * 3);
         it.glow.material.opacity = it.show * (0.25 + it.hover * 0.55 + it.kick * 0.4);
         const k = it.kick, p = it.parts, sp = reduced ? 0 : 1;

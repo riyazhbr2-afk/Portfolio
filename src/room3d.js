@@ -278,8 +278,23 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
 
   let w0 = 0, h0 = 0;
   const camera = new THREE.PerspectiveCamera();
+  const signBox = new THREE.Box3(), signPts = Array.from({ length: 8 }, () => new THREE.Vector3());
+  let signReady = false;
   return {
     scene,
+    // the logo's rectangle on screen in pixels (null before the studio loads, or when it is behind the camera)
+    signRect(cam) {
+      const d = decals.find((x) => x.o.name === "sign"); if (!d) return null;
+      if (!signReady) { d.o.updateWorldMatrix(true, false); signBox.setFromObject(d.o); signReady = true; }
+      const { min: a, max: b } = signBox; let l = 1e9, t = 1e9, r = -1e9, bt = -1e9;
+      for (let i = 0; i < 8; i++) {
+        const p = signPts[i].set(i & 1 ? b.x : a.x, i & 2 ? b.y : a.y, i & 4 ? b.z : a.z).project(cam);
+        if (p.z > 1) return null;
+        const x = (p.x + 1) / 2 * innerWidth, y = (1 - p.y) / 2 * innerHeight;
+        l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); bt = Math.max(bt, y);
+      }
+      return { left: l, top: t, right: r, bottom: bt };
+    },
     get ready() { return ready; },
     // test hook (stage exposes it only with ?debug): where each moving thing is on screen, and how it is moving
     hitTest(cam, x, y) {
