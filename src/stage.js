@@ -14,10 +14,10 @@ const IVORY = "#f3ede2";
 // it further (negative raises it, on phones, so he sits above the copy). Phones get their own framing.
 const SHOTS = {
   hero:    { cam: [0, 2.2, 5.5], look: [0, 2.12, 0], lion: [-0.14, 0, 0], sink: 0, ry: 0, veil: 0, blur: 0.12, fx: 0.5 },
-  about:   { cam: [-0.2, 2.2, 5.4], look: [-0.3, 2.1, -1], lion: [-1.9, 0, -0.6], sink: 0, ry: 0.1, veil: 0.5, blur: 1.4, fx: 0.42 },
-  skills:  { cam: [0, 2.2, 5.4], look: [0, 2.1, 0], lion: [-1.9, 0, -0.4], sink: 0.2, ry: 0.1, veil: 0.42, blur: 1.1, fx: 0.55 },
-  work:    { cam: [0, 2.3, 6], look: [0, 2.1, -2], lion: [-1.9, 0, -0.4], sink: 2.4, ry: 0.1, veil: 0.55, blur: 1.6, fx: 0.62 },
-  contact: { cam: [0.2, 2.2, 5.4], look: [0.1, 2.1, 0], lion: [-1.9, 0, -0.2], sink: 0, ry: 0.1, veil: 0.4, blur: 1.0, fx: 0.4 },
+  about:   { cam: [-0.2, 2.2, 5.4], look: [-0.3, 2.1, -1], lion: [-1.9, 0, -0.6], sink: 0, ry: 0.16, veil: 0.5, blur: 1.4, fx: 0.42 },
+  skills:  { cam: [0, 2.2, 5.4], look: [0, 2.1, 0], lion: [-1.9, 0, -0.4], sink: 0.2, ry: 0.16, veil: 0.42, blur: 1.1, fx: 0.55 },
+  work:    { cam: [0, 2.3, 6], look: [0, 2.1, -2], lion: [-1.9, 0, -0.4], sink: 2.4, ry: 0.16, veil: 0.55, blur: 1.6, fx: 0.62 },
+  contact: { cam: [0.2, 2.2, 5.4], look: [0.1, 2.1, 0], lion: [-1.9, 0, -0.2], sink: 0, ry: 0.16, veil: 0.4, blur: 1.0, fx: 0.4 },
 };
 const SHOTS_M = {
   hero:    { cam: [0, 2.3, 5.6], look: [0, 2.3, 0], lion: [-0.2, 0, 0], sink: -0.62, ry: 0, veil: 0, blur: 0.12, fx: 0.48 },
@@ -137,6 +137,7 @@ export function initStage(canvas, { reduced, mobile }) {
       lx = THREE.MathUtils.clamp((pointer.x - proj.x) * 1.3, -1, 1); ly = THREE.MathUtils.clamp((pointer.y - proj.y) * 1.5, -1, 1);
     }
     K.look(lx, ly);
+    K.setRef(cur.cam);
     K.update(dt, reduced, rawDt);
 
     if (pointer.has) {

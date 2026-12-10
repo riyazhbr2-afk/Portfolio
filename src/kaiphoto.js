@@ -11,18 +11,22 @@ const CW = 710, CH = 670;                    // the artwork's size in pixels
 const PX = 0.0033;                           // world units per pixel
 const OX = 305;                              // pixel column of the body's centre line
 const P = (x, y, z = 0) => [(x - OX) * PX, (CH - y) * PX, z];
-const ORB_AT = P(592, 340, 0.5);
+const ORB_AT = P(592, 340, 0.8);
 const EYES = [[271.7, 190], [370, 196.7]];   // iris centres, pixels
-const PIVOT = P(310, 330, -0.05);   // inside the skull, so the head turns about its own centre            // the base of the neck
+const PIVOT = P(310, 300, 0.22);    // inside the skull, so the head turns about its own centre
+const SPINE = P(300, 670, 0.2);     // the body turns about its spine            // the base of the neck
 
 const vert = /* glsl */ `
   uniform sampler2D depthMap; uniform float depthScale;
-  uniform float yaw, pitch, roll, breath; uniform vec3 pivot;
+  uniform float yaw, pitch, roll, breath, bodyYaw; uniform vec3 pivot, spine, refCam;
   varying vec2 vUv;
   void main() {
     vUv = uv;
     vec2 px = vec2(uv.x * ${CW}.0, (1.0 - uv.y) * ${CH}.0);
-    vec3 p = position; p.z += texture2D(depthMap, uv).r * depthScale;
+    // push the point toward the camera along its own line of sight, so from the resting camera
+    // the lion looks exactly like the picture and the depth only shows as he or the camera moves
+    float z = texture2D(depthMap, uv).r * depthScale;
+    vec3 p = refCam + (position - refCam) * ((refCam.z - z) / refCam.z);
     // how much of the head's turn this point follows: all of the head and mane, fading out through the collar
     float w = 1.0 - smoothstep(410.0, 500.0, px.y);
     w *= 1.0 - smoothstep(250.0, 330.0, abs(px.x - 305.0));
@@ -34,7 +38,11 @@ const vert = /* glsl */ `
     q = vec3(q.x * cos(a) + q.z * sin(a), q.y, -q.x * sin(a) + q.z * cos(a));
     q = vec3(q.x, q.y * cos(b) - q.z * sin(b), q.y * sin(b) + q.z * cos(b));
     q = vec3(q.x * cos(c) - q.y * sin(c), q.x * sin(c) + q.y * cos(c), q.z);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(q + pivot, 1.0);
+    p = q + pivot;
+    // the whole body turns a little about the spine, carrying the head with it
+    vec3 r = p - spine; float e = bodyYaw;
+    r = vec3(r.x * cos(e) + r.z * sin(e), r.y, -r.x * sin(e) + r.z * cos(e));
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(r + spine, 1.0);
   }`;
 const frag = /* glsl */ `
   uniform sampler2D map; uniform vec2 eye; uniform float blink, opacity;
@@ -62,8 +70,8 @@ export function createKai(base = "img/kai/") {
   const loader = new THREE.TextureLoader();
   const load = (f) => new Promise((res, rej) => loader.load(base + f, res, undefined, rej));
   const uni = {
-    map: { value: null }, depthMap: { value: null }, depthScale: { value: 160 * PX },
-    yaw: { value: 0 }, pitch: { value: 0 }, roll: { value: 0 }, breath: { value: 0 },
+    map: { value: null }, depthMap: { value: null }, depthScale: { value: 320 * PX },
+    yaw: { value: 0 }, bodyYaw: { value: 0 }, spine: { value: new THREE.Vector3(...SPINE) }, refCam: { value: new THREE.Vector3(0, 1.2, 5.5) }, pitch: { value: 0 }, roll: { value: 0 }, breath: { value: 0 },
     pivot: { value: new THREE.Vector3(...PIVOT) }, eye: { value: new THREE.Vector2() }, blink: { value: 0 }, opacity: { value: 1 },
   };
   const mat = new THREE.ShaderMaterial({ uniforms: uni, vertexShader: vert, fragmentShader: frag, transparent: true, depthWrite: false });
@@ -73,17 +81,20 @@ export function createKai(base = "img/kai/") {
   const head = new THREE.Object3D(); head.position.set(...P(305, 200, 0.4)); kai.add(head);   // where the face is (for aiming the look)
 
   // alpha for hit-testing: kept on the CPU at a quarter size
-  let alpha = null, aw = 0, ah = 0;
+  let alpha = null, depthPx = null, aw = 0, ah = 0;
+  const plane = new THREE.Plane(), hitP = new THREE.Vector3(), inv = new THREE.Matrix4(), ro = new THREE.Ray();
   const ready = Promise.all([load("kai.webp"), load("kai-depth.png")]).then(([map, depth]) => {
     map.colorSpace = THREE.NoColorSpace; map.anisotropy = 4; depth.colorSpace = THREE.NoColorSpace;
     uni.map.value = map; uni.depthMap.value = depth; body.visible = true;
     const c = document.createElement("canvas"); aw = c.width = CW >> 2; ah = c.height = CH >> 2;
-    const g = c.getContext("2d"); g.drawImage(map.image, 0, 0, aw, ah);
+    const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(map.image, 0, 0, aw, ah);
     alpha = g.getImageData(0, 0, aw, ah).data;
+    g.clearRect(0, 0, aw, ah); g.drawImage(depth.image, 0, 0, aw, ah);
+    depthPx = g.getImageData(0, 0, aw, ah).data;
   }).catch(() => {});
 
   /* ---------- holographic orb over the open paw ---------- */
-  const orb = new THREE.Group(); orb.position.set(...ORB_AT); orb.scale.setScalar(1.05); kai.add(orb);
+  const orb = new THREE.Group(); orb.position.set(...ORB_AT); kai.add(orb);
   const orbMats = [];
   const lm = (c, o = 0.9) => { const m = new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: o, toneMapped: false }); orbMats.push(m); return m; };
   const R0 = 0.2;
@@ -119,7 +130,8 @@ export function createKai(base = "img/kai/") {
 
 
   /* ---------- behaviour ---------- */
-  const st = { yaw: 0, pitch: 0, ex: 0, ey: 0, blink: 0, nextBlink: 2.5, happy: 0, hop: 0, t: 0, walk: 0, skill: 4 };
+  let orbY = ORB_AT[1];
+  const st = { by: 0, yaw: 0, pitch: 0, ex: 0, ey: 0, blink: 0, nextBlink: 2.5, happy: 0, hop: 0, t: 0, walk: 0, skill: 4 };
   const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
   const isOrb = (o) => { for (let p = o; p; p = p.parent) if (p === orb) return true; return false; };
   kai.userData = {
@@ -130,12 +142,22 @@ export function createKai(base = "img/kai/") {
     setMode(o) { uni.opacity.value = o; },
     setWalk(v) { st.walkT = v; },
     setSkill(i) { st.skill = i; },
+    // the camera's resting place (world), without the pointer sway: the view the picture was taken from
+    setRef(v) { uni.refCam.value.copy(v).sub(kai.position); if (uni.refCam.value.z < 1) uni.refCam.value.z = 1; },
     // a hit only counts on the lion's visible pixels, not the transparent corners of his picture
     hit(ray) {
       if (!alpha) return false;
-      const h = ray.intersectObject(body, false)[0];
-      if (!h || !h.uv) return false;
-      const x = Math.min(aw - 1, Math.floor(h.uv.x * aw)), y = Math.min(ah - 1, Math.floor((1 - h.uv.y) * ah));
+      // march the ray into the lion's local space and refine against his depth twice
+      body.updateMatrixWorld(); inv.copy(body.matrixWorld).invert(); ro.copy(ray.ray).applyMatrix4(inv);
+      let z = 0, x = 0, y = 0;
+      for (let i = 0; i < 1; i++) {        // at rest the lion projects exactly onto his picture plane
+        plane.set(new THREE.Vector3(0, 0, 1), -z);
+        if (!ro.intersectPlane(plane, hitP)) return false;
+        const u = hitP.x / PX + OX, v = CH - hitP.y / PX;
+        if (u < 0 || v < 0 || u >= CW || v >= CH) return false;
+        x = Math.floor(u / 4); y = Math.floor(v / 4);
+        z = depthPx[(y * aw + x) * 4] / 255 * uni.depthScale.value;
+      }
       return alpha[(y * aw + x) * 4 + 3] > 120;
     },
     update(dt, reduced, realDt = dt) {
@@ -148,6 +170,7 @@ export function createKai(base = "img/kai/") {
       st.ex = damp(st.ex, tx, 9, dt); st.ey = damp(st.ey, ty, 9, dt);
       if (st.hop > 0) st.hop = Math.max(0, st.hop - dt * 1.4);
       const nod = st.hop > 0 ? Math.sin((1 - st.hop) * Math.PI * 2) * 0.06 : 0;
+      st.by = damp(st.by, tx * 0.09, 2.5, dt); uni.bodyYaw.value = st.by;
       uni.yaw.value = st.yaw; uni.pitch.value = st.pitch + nod; uni.roll.value = -st.yaw * 0.06;
       uni.eye.value.set(st.ex, st.ey);
       if (!reduced) {
@@ -159,7 +182,13 @@ export function createKai(base = "img/kai/") {
       st.walk = damp(st.walk, st.walkT ?? 0, 6, realDt);
       st.happy = damp(st.happy, st.happyT ? 1 : 0, 8, dt);
       body.position.y = reduced ? 0 : Math.abs(Math.sin(t * 7)) * 0.03 * st.walk;
-      orb.position.y = ORB_AT[1] + (reduced ? 0 : Math.sin(t * 2) * 0.025) + (st.hop > 0 ? Math.sin((1 - st.hop) * Math.PI) * 0.06 : 0);
+      { // the orb sits on the same line of sight as the picture's orb, then turns with the body
+        const R = uni.refCam.value, k = (R.z - ORB_AT[2]) / R.z;
+        const bx = R.x + (ORB_AT[0] - R.x) * k, by = R.y + (ORB_AT[1] - R.y) * k;
+        const dx = bx - SPINE[0], dz = ORB_AT[2] - SPINE[2], c = Math.cos(st.by), n = Math.sin(st.by);
+        orb.position.x = SPINE[0] + dx * c + dz * n; orb.position.z = SPINE[2] - dx * n + dz * c; orbY = by;
+        orb.scale.setScalar(1.05 * k); }
+      orb.position.y = orbY + (reduced ? 0 : Math.sin(t * 2) * 0.025) + (st.hop > 0 ? Math.sin((1 - st.hop) * Math.PI) * 0.06 : 0);
       if (!reduced) { shell.rotation.y += dt * (0.5 + st.happy * 1.5); nodes.rotation.y = shell.rotation.y; shell.rotation.x = Math.sin(t * 0.4) * 0.3; nodes.rotation.x = shell.rotation.x; }
       for (const m of orbMats) m.opacity = (m.isPointsMaterial ? 1 : 0.9) * uni.opacity.value;
       iconList.forEach((g, i) => { const k = g.scale.x + ((i === st.skill ? 1 : 0.001) - g.scale.x) * (1 - Math.exp(-7 * realDt)); g.scale.setScalar(k); g.visible = k > 0.01; });
