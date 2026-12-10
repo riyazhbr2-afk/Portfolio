@@ -52,6 +52,8 @@ html.has3d, .has3d body { background: transparent; }
 /* the hero sits on the room photo: a soft dark floor under the copy keeps ivory text readable */
 .hero::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background:
+    radial-gradient(ellipse 48% 58% at 10% 80%, rgba(14, 16, 20, .5), rgba(14, 16, 20, 0) 72%),   /* the white studio: shade behind the headline */
+    radial-gradient(ellipse 34% 40% at 92% 82%, rgba(14, 16, 20, .4), rgba(14, 16, 20, 0) 72%),
     linear-gradient(to top, rgba(14, 16, 20, .62), rgba(14, 16, 20, .18) 38%, rgba(14, 16, 20, 0) 58%),
     linear-gradient(to bottom, rgba(14, 16, 20, .28), rgba(14, 16, 20, 0) 16%); }
 .hero { color: var(--ivory); }
@@ -117,7 +119,7 @@ html.intro-on, html.intro-on body { overflow: hidden; }
 .hero { position: relative; height: 100svh; min-height: 620px; pointer-events: none; }
 .hero a, .hero .btn { pointer-events: auto; }
 .hero-copy { position: absolute; left: max(5vw, 20px); bottom: clamp(32px, 8vh, 88px); max-width: min(30vw, 420px); }
-.hero-hi { color: var(--orange-hi); font-size: 16px; margin-bottom: 12px; text-shadow: 0 1px 10px rgba(0, 0, 0, .4); }
+.hero-hi { color: var(--orange-hi); font-size: 16px; font-weight: 500; margin-bottom: 12px; text-shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 1px 12px rgba(0, 0, 0, .55); }
 .hero h1 { font-size: clamp(44px, 5.6vw, 84px); line-height: .98; text-shadow: 0 2px 24px rgba(0, 0, 0, .3); }
 .hero-side { position: absolute; right: max(5vw, 20px); bottom: clamp(32px, 8vh, 88px); max-width: 300px; color: rgba(243, 237, 226, .9); font-size: 16px; text-shadow: 0 1px 10px rgba(0, 0, 0, .45); }
 .hero .btn-ghost { border-color: rgba(243, 237, 226, .85); color: var(--ivory); background: rgba(14, 16, 20, .25); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
