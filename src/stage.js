@@ -40,7 +40,7 @@ export function initStage(canvas, { reduced, mobile }) {
   renderer.setPixelRatio(DPR);
 
   const room = createRoom(renderer, { mobile, ivory: IVORY, reduced });
-  const scene = new THREE.Scene();          // the sharp layer: the lion and the orb
+  const scene = new THREE.Scene();          // the sharp layer: the lion and his pointing stick
   const camera = new THREE.PerspectiveCamera(mobile ? 36 : 34, 1, 0.1, 80);
   if (location.search.includes("debug")) window.__studio = {
     probe: () => room.probe(camera),
@@ -104,6 +104,7 @@ export function initStage(canvas, { reduced, mobile }) {
   /* ---------- loop ---------- */
   const clock = new THREE.Clock();
   const v3 = new THREE.Vector3(), proj = new THREE.Vector3(), prevLion = new THREE.Vector3();
+  const aimPlane = new THREE.Plane(), aimP = new THREE.Vector3();
   const frame = () => {
     // fades use real time (so slow devices aren't left half-way); motion uses a capped step
     const rawDt = Math.min(clock.getDelta(), 0.5), dt = Math.min(rawDt, 0.05), t = clock.elapsedTime;
@@ -150,6 +151,30 @@ export function initStage(canvas, { reduced, mobile }) {
     }
     K.look(lx, ly);
     K.setRef(cur.cam); K.setNarrow(narrow);
+
+    // the stick points at the words of the section that fills the screen (not in the hero or the work)
+    {
+      const c = { hero: cover(els.hero), about: cover(els.about), skills: cover(els.skills), work: cover(els.work), contact: cover(els.contact) };
+      const best = Object.keys(c).reduce((a, b) => (c[b] > c[a] ? b : a));
+      // the orb stays an orb on the landing page; as the hero scrolls away it becomes the stick
+      K.setMorph(THREE.MathUtils.clamp((0.85 - c.hero) / 0.5, 0, 1));
+      let el = null;
+      if (c[best] > 0.55) {
+        if (best === "about") el = document.getElementById("about-text");
+        else if (best === "skills") el = (state.step >= 0 && document.querySelectorAll(".turn-steps li h3")[state.step]) || document.getElementById("skills-title");
+        else if (best === "contact") el = document.getElementById("contact-title");
+      }
+      const r = el && el.getBoundingClientRect();
+      if (r && r.width > 0 && r.bottom > 0 && r.top < innerHeight) {
+        // aim at the point of the text block nearest to Kai, a little inside it
+        K.head.getWorldPosition(proj); proj.project(camera);
+        const hx = (proj.x + 1) / 2 * innerWidth, hy = (1 - proj.y) / 2 * innerHeight;
+        const px = THREE.MathUtils.clamp(hx, r.left + 16, r.right - 16), py = THREE.MathUtils.clamp(hy, r.top + 10, r.bottom - 10);
+        ndc.set(px / innerWidth * 2 - 1, -(py / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+        aimPlane.set(v3.set(0, 0, 1), -(lion.position.z + 0.6));
+        if (ray.ray.intersectPlane(aimPlane, aimP)) K.pointAt(aimP); else K.pointAt(null);
+      } else K.pointAt(null);
+    }
     K.update(dt, reduced, rawDt);
 
     if (pointer.has) {
