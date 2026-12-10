@@ -13,7 +13,7 @@ const OX = 305;                              // pixel column of the body's centr
 const P = (x, y, z = 0) => [(x - OX) * PX, (CH - y) * PX, z];
 const ORB_AT = P(592, 340, 0.5);
 const EYES = [[271.7, 190], [370, 196.7]];   // iris centres, pixels
-const PIVOT = P(305, 420, -0.12);            // the base of the neck
+const PIVOT = P(310, 330, -0.05);   // inside the skull, so the head turns about its own centre            // the base of the neck
 
 const vert = /* glsl */ `
   uniform sampler2D depthMap; uniform float depthScale;
@@ -24,7 +24,7 @@ const vert = /* glsl */ `
     vec2 px = vec2(uv.x * ${CW}.0, (1.0 - uv.y) * ${CH}.0);
     vec3 p = position; p.z += texture2D(depthMap, uv).r * depthScale;
     // how much of the head's turn this point follows: all of the head and mane, fading out through the collar
-    float w = 1.0 - smoothstep(395.0, 470.0, px.y);
+    float w = 1.0 - smoothstep(410.0, 500.0, px.y);
     w *= 1.0 - smoothstep(250.0, 330.0, abs(px.x - 305.0));
     // breathing lifts the chest and shoulders a little
     float body = smoothstep(380.0, 470.0, px.y) * (1.0 - smoothstep(560.0, 670.0, px.y));
@@ -62,7 +62,7 @@ export function createKai(base = "img/kai/") {
   const loader = new THREE.TextureLoader();
   const load = (f) => new Promise((res, rej) => loader.load(base + f, res, undefined, rej));
   const uni = {
-    map: { value: null }, depthMap: { value: null }, depthScale: { value: 230 * PX * 1.1 },
+    map: { value: null }, depthMap: { value: null }, depthScale: { value: 160 * PX },
     yaw: { value: 0 }, pitch: { value: 0 }, roll: { value: 0 }, breath: { value: 0 },
     pivot: { value: new THREE.Vector3(...PIVOT) }, eye: { value: new THREE.Vector2() }, blink: { value: 0 }, opacity: { value: 1 },
   };
@@ -139,13 +139,16 @@ export function createKai(base = "img/kai/") {
       return alpha[(y * aw + x) * 4 + 3] > 120;
     },
     update(dt, reduced, realDt = dt) {
-      st.t += dt; const t = st.t, tx = st.tx ?? 0, ty = st.ty ?? 0;
+      if (window.__kaiPose) reduced = true;
+      st.t += dt; let t = st.t, tx = st.tx ?? 0, ty = st.ty ?? 0;
+      const f = window.__kaiPose;                         // test hook: ?debug pages can pin the look
+      if (f) { tx = f[0]; ty = f[1]; dt = 10; }
       // the head leads, the eyes lead the head
-      st.yaw = damp(st.yaw, tx * 0.3, 4.5, dt); st.pitch = damp(st.pitch, -ty * 0.16, 4.5, dt);
+      st.yaw = damp(st.yaw, tx * 0.2, 3.5, dt); st.pitch = damp(st.pitch, -ty * 0.1, 3.5, dt);
       st.ex = damp(st.ex, tx, 9, dt); st.ey = damp(st.ey, ty, 9, dt);
       if (st.hop > 0) st.hop = Math.max(0, st.hop - dt * 1.4);
-      const nod = st.hop > 0 ? Math.sin((1 - st.hop) * Math.PI * 2) * 0.09 : 0;
-      uni.yaw.value = st.yaw; uni.pitch.value = st.pitch + nod; uni.roll.value = -st.yaw * 0.12;
+      const nod = st.hop > 0 ? Math.sin((1 - st.hop) * Math.PI * 2) * 0.06 : 0;
+      uni.yaw.value = st.yaw; uni.pitch.value = st.pitch + nod; uni.roll.value = -st.yaw * 0.06;
       uni.eye.value.set(st.ex, st.ey);
       if (!reduced) {
         st.nextBlink -= dt; if (st.nextBlink < 0) { st.blink = 1; st.nextBlink = 2.8 + Math.random() * 3.5; }
