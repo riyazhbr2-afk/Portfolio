@@ -168,41 +168,51 @@ if (!reduced) {
   window.addEventListener("load", () => ScrollTrigger.refresh());
 }
 
-/* ---------- intro film: plays once per visit, then fades into the live hero ---------- */
+/* ---------- 3D intro: plays once per visit over the live stage ----------
+   The studio is dark and only Kai's orb glows, close up. Its light spreads through the room as the
+   camera glides back to the hero shot, then the page builds itself: each piece appears as a
+   frosted block and sharpens into place. */
 {
-  const intro = $("#intro"), video = $("#intro-video");
-  let done = false;
+  const intro = $("#intro");
+  const PIECES = [".top .mark", ".top nav", ".hero-hi", "#hero-title", ".hero-side p", ".hero-cta .btn-amber", ".hero-cta .btn-ghost", "#hint"]
+    .map((q) => document.querySelector(q)).filter(Boolean);
+  const BUILD_AT = 4.3;                               // seconds into the intro when the page starts to build
+  let done = false, built = 0;
+  const buildNext = () => {
+    const el = PIECES[built++]; if (!el) return;
+    el.classList.add("building"); el.classList.remove("hidden-bld");
+    setTimeout(() => el.classList.remove("bld"), 260);           // a beat as a frosted block, then it resolves
+    setTimeout(() => el.classList.remove("building"), 1400);
+  };
   const finish = () => {
     if (done) return; done = true;
+    while (built < PIECES.length) buildNext();
     intro.classList.add("out");
     root.classList.remove("intro-on");
     if (lenis) lenis.start();
     try { sessionStorage.setItem("kai-intro", "1"); } catch (e) {}
-    setTimeout(() => { video.pause(); intro.remove(); }, 1200);
-    heroIn();
+    setTimeout(() => intro.remove(), 900);
   };
   let seen = false;
   try { seen = sessionStorage.getItem("kai-intro") === "1"; } catch (e) {}
-  if (reduced || seen || !intro) { intro && intro.remove(); heroIn(); }
+  if (reduced || seen || !intro || !stage) { intro && intro.remove(); heroIn(); }
   else {
     root.classList.add("intro-on");
     if (lenis) lenis.stop();
-    const bar = $("#intro-progress");
-    video.addEventListener("timeupdate", () => { if (video.duration) bar.style.width = (video.currentTime / video.duration) * 100 + "%"; });
-    // fade into the site just before the film ends, so its last frame melts into the live lion
-    video.addEventListener("timeupdate", () => { if (video.duration && video.currentTime > video.duration - 0.9) finish(); });
-    video.addEventListener("ended", finish);
-    video.addEventListener("error", finish, true);
-    $("#intro-skip").addEventListener("click", finish);
-    $("#intro-sound").addEventListener("click", (e) => {
-      video.muted = !video.muted;
-      e.currentTarget.textContent = video.muted ? "Sound on" : "Sound off";
-      e.currentTarget.setAttribute("aria-pressed", String(!video.muted));
-    });
-    window.addEventListener("keydown", (e) => { if (e.key === "Escape") finish(); });
-    const p = video.play();
-    if (p && p.catch) p.catch(() => finish());               // autoplay refused (e.g. low-power mode): go straight to the site
-    setTimeout(() => { if (video.currentTime === 0) finish(); }, 5000);   // never get stuck on a film that won't start
+    PIECES.forEach((el) => el.classList.add("bld", "hidden-bld"));
+    const bar = $("#intro-progress"), cap1 = $("#cap1"), cap2 = $("#cap2");
+    const step = 0.16;
+    stage.intro((t, total) => {
+      bar.style.width = (t / total) * 100 + "%";
+      cap1.classList.toggle("on", t > 0.5 && t < 2.3);
+      cap2.classList.toggle("on", t > 2.5 && t < 4.3);
+      intro.classList.toggle("late", t > BUILD_AT);                // the page is building: Skip steps aside
+      while (!done && built < PIECES.length && t >= BUILD_AT + built * step) buildNext();
+    }).then(finish);
+    $("#intro-skip").addEventListener("click", () => stage.skipIntro());
+    window.addEventListener("keydown", (e) => { if (e.key === "Escape") stage.skipIntro(); });
+    // never get stuck: if the models haven't loaded after 12 s, go straight to the site
+    setTimeout(() => { if (!stage.introReady && !done) { stage.skipIntro(); } }, 12000);
   }
 }
 

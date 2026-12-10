@@ -225,6 +225,9 @@ export function createKai(base = "img/") {
     setSkill(i) { if (i !== st.skill) st.poseLeft = 0; st.skill = i; },
     setNarrow(b) { st.narrow = b; },
     setRef() {},
+    // intro: 0 = only the orb lights him, 1 = the room's light
+    setLight(l) { hemi.intensity = 1.25 * l; key.intensity = 2.1 * l; rim.intensity = 2.6 * l; fill.intensity = 0.55 * l; },
+    orbWorld(v) { return orb.getWorldPosition(v); },
     hit(ray) {
       if (!mesh) return false;
       rig.updateMatrixWorld(); inv.copy(rig.matrixWorld).invert(); ro.copy(ray.ray).applyMatrix4(inv);

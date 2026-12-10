@@ -10,22 +10,22 @@ import { createRoom } from "./room3d.js";
 const IVORY = "#f3ede2";
 
 // Where things are for each section: camera, look-at point, the lion's place in the room (x, z),
-// its turn (ry), how veiled and blurred the room is, and which part of the photo is centred.
+// its turn (ry), how veiled and blurred the room is, which part of the photo is centred, and how big Kai is.
 // Kai is shown waist up: his faded lower edge is kept at the bottom of the screen, `sink` lowers
 // it further (negative raises it, on phones, so he sits above the copy). Phones get their own framing.
 const SHOTS = {
-  hero:    { cam: [0, 2.2, 5.5], look: [0, 2.12, 0], lion: [-0.14, 0, 0], sink: 0, ry: 0, veil: 0, blur: 0.12, fx: 0.5 },
-  about:   { cam: [-0.2, 2.2, 5.4], look: [-0.3, 2.1, -1], lion: [-1.9, 0, -0.6], sink: 0, ry: 0.16, veil: 0.5, blur: 1.4, fx: 0.42 },
-  skills:  { cam: [0, 2.2, 5.4], look: [0, 2.1, 0], lion: [-1.9, 0, -0.4], sink: 0.2, ry: 0.16, veil: 0.42, blur: 1.1, fx: 0.55 },
-  work:    { cam: [0, 2.3, 6], look: [0, 2.1, -2], lion: [-1.9, 0, -0.4], sink: 2.4, ry: 0.16, veil: 0.55, blur: 1.6, fx: 0.62 },
-  contact: { cam: [0.2, 2.2, 5.4], look: [0.1, 2.1, 0], lion: [-1.9, 0, -0.2], sink: 0, ry: 0.16, veil: 0.4, blur: 1.0, fx: 0.4 },
+  hero:    { cam: [0, 2.2, 5.5], look: [0, 2.12, 0], lion: [-0.14, 0, 0], sink: 0, ry: 0, veil: 0, blur: 0.12, fx: 0.5, size: 1.22 },
+  about:   { cam: [-0.2, 2.2, 5.4], look: [-0.3, 2.1, -1], lion: [-1.9, 0, -0.6], sink: 0, ry: 0.16, veil: 0.5, blur: 1.4, fx: 0.42, size: 1.16 },
+  skills:  { cam: [0, 2.2, 5.4], look: [0, 2.1, 0], lion: [-1.9, 0, -0.4], sink: 0.2, ry: 0.16, veil: 0.42, blur: 1.1, fx: 0.55, size: 1.16 },
+  work:    { cam: [0, 2.3, 6], look: [0, 2.1, -2], lion: [-1.9, 0, -0.4], sink: 2.4, ry: 0.16, veil: 0.55, blur: 1.6, fx: 0.62, size: 1.0 },
+  contact: { cam: [0.2, 2.2, 5.4], look: [0.1, 2.1, 0], lion: [-1.9, 0, -0.2], sink: 0, ry: 0.16, veil: 0.4, blur: 1.0, fx: 0.4, size: 1.16 },
 };
 const SHOTS_M = {
-  hero:    { cam: [0, 2.3, 5.6], look: [0, 2.3, 0], lion: [-0.2, 0, 0], sink: -0.3, ry: 0, veil: 0, blur: 0.12, fx: 0.48 },
-  about:   { cam: [0, 2.3, 7.7], look: [0, 2.3, -1], lion: [0, 0, -1.3], sink: 2.6, ry: 0, veil: 0.5, blur: 1.4, fx: 0.4 },
-  skills:  { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [-0.1, 0, -1.3], sink: -0.8, ry: 0.12, veil: 0.42, blur: 1.1, fx: 0.55 },
-  work:    { cam: [0, 2.3, 7.9], look: [0, 2.3, -2], lion: [0, 0, -1.4], sink: 2.6, ry: 0, veil: 0.55, blur: 1.6, fx: 0.62 },
-  contact: { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [-0.1, 0, -1.4], sink: -0.95, ry: 0, veil: 0.4, blur: 1.0, fx: 0.45 },
+  hero:    { cam: [0, 2.3, 5.6], look: [0, 2.3, 0], lion: [-0.2, 0, 0], sink: -0.3, ry: 0, veil: 0, blur: 0.12, fx: 0.48, size: 1.12 },
+  about:   { cam: [0, 2.3, 7.7], look: [0, 2.3, -1], lion: [0, 0, -1.3], sink: 2.6, ry: 0, veil: 0.5, blur: 1.4, fx: 0.4, size: 1.0 },
+  skills:  { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [-0.1, 0, -1.3], sink: -0.62, ry: 0.12, veil: 0.42, blur: 1.1, fx: 0.55, size: 1.06 },
+  work:    { cam: [0, 2.3, 7.9], look: [0, 2.3, -2], lion: [0, 0, -1.4], sink: 2.6, ry: 0, veil: 0.55, blur: 1.6, fx: 0.62, size: 1.0 },
+  contact: { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [-0.1, 0, -1.4], sink: -0.95, ry: 0, veil: 0.4, blur: 1.0, fx: 0.45, size: 1.1 },
 };
 const KEYS = ["hero", "about", "skills", "work", "contact"];
 
@@ -44,6 +44,8 @@ export function initStage(canvas, { reduced, mobile }) {
   const camera = new THREE.PerspectiveCamera(mobile ? 36 : 34, 1, 0.1, 80);
   if (location.search.includes("debug")) window.__studio = {
     probe: () => room.probe(camera),
+    introAt: (t) => { if (intro) { intro.run = false; intro.t = t; } },   // pin the intro at t seconds
+    introState: () => intro && { t: intro.t, run: intro.run, ready: !!intro.ready },
     // what the pointer at (x, y) will be over once the eased camera has settled there
     hitAt: (x, y) => { const c = camera.clone(); c.position.set(cur.cam.x + x * PAR_X, cur.cam.y + y * PAR_Y, cur.cam.z); c.lookAt(cur.look); return room.hitTest(c, x, y); },
   };
@@ -82,17 +84,30 @@ export function initStage(canvas, { reduced, mobile }) {
     const w = KEYS.map((k) => { const c = cover(els[k]); return c * c * (3 - 2 * c); });
     let sum = w.reduce((a, b) => a + b, 0);
     if (sum < 1e-4) { w[w.length - 1] = 1; sum = 1; }        // past the contact (the footer): keep the last shot
-    const out = { cam: [0, 0, 0], look: [0, 0, 0], lion: [0, 0, 0], ry: 0, veil: 0, blur: 0, fx: 0, sink: 0 };
+    const out = { cam: [0, 0, 0], look: [0, 0, 0], lion: [0, 0, 0], ry: 0, veil: 0, blur: 0, fx: 0, sink: 0, size: 1 };
+    out.size = 0;
     KEYS.forEach((k, i) => {
       const s = set[k], f = w[i] / sum;
       for (const p of ["cam", "look", "lion"]) for (let j = 0; j < 3; j++) out[p][j] += s[p][j] * f;
-      for (const p of ["ry", "veil", "blur", "fx", "sink"]) out[p] += s[p] * f;
+      for (const p of ["ry", "veil", "blur", "fx", "sink", "size"]) out[p] += s[p] * f;
     });
     out.hero = cover(els.hero); out.skills = cover(els.skills);
     return out;
   };
-  const cur = { cam: new THREE.Vector3(...SHOTS.hero.cam), look: new THREE.Vector3(...SHOTS.hero.look), lion: new THREE.Vector3(), ry: 0, veil: 0, blur: 0.12, fx: 0.5, sink: 0 };
+  const cur = { cam: new THREE.Vector3(...SHOTS.hero.cam), look: new THREE.Vector3(...SHOTS.hero.look), lion: new THREE.Vector3(), ry: 0, veil: 0, blur: 0.12, fx: 0.5, sink: 0, size: 1.22 };
   let first = true;
+
+  /* ---------- intro: the studio is dark, only the orb glows, seen close up; its light spreads
+     through the room while the camera glides back to the hero shot ---------- */
+  const INTRO = 6.4;                    // seconds
+  let intro = null;                     // { t, run, onTime, done }
+  const ss = (a, b, x) => { const u = clamp01((x - a) / (b - a)); return u * u * (3 - 2 * u); };
+  const orbP = new THREE.Vector3(), camA = new THREE.Vector3(), camB = new THREE.Vector3(), lookB = new THREE.Vector3();
+  const readyAll = () => new Promise((res) => {
+    const t0 = performance.now();
+    const tick = () => (room.ready || performance.now() - t0 > 9000 ? res() : setTimeout(tick, 100));
+    Promise.race([K.ready, new Promise((r) => setTimeout(r, 9000))]).then(tick);
+  });
 
   const resize = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -114,18 +129,20 @@ export function initStage(canvas, { reduced, mobile }) {
     first = false;
     cur.cam.lerp(v3.set(...S.cam), k); cur.look.lerp(proj.set(...S.look), k);
     prevLion.copy(cur.lion); cur.lion.lerp(v3.set(...S.lion), k);
-    for (const p of ["ry", "veil", "blur", "fx", "sink"]) cur[p] += (S[p] - cur[p]) * k;
+    for (const p of ["ry", "veil", "blur", "fx", "sink", "size"]) cur[p] += (S[p] - cur[p]) * k;
 
     // the studio is real 3D now, so the pointer moves the view through it, eased so the room drifts rather than jumps
     const kp = 1 - Math.exp(-3 * rawDt);
-    par.x += ((pointer.has && !reduced ? pointer.x : 0) - par.x) * kp;
-    par.y += ((pointer.has && !reduced ? pointer.y : 0) - par.y) * kp;
+    const steer = pointer.has && !reduced && !intro;
+    par.x += ((steer ? pointer.x : 0) - par.x) * kp;
+    par.y += ((steer ? pointer.y : 0) - par.y) * kp;
     camera.position.set(cur.cam.x + par.x * PAR_X, cur.cam.y + par.y * PAR_Y, cur.cam.z);
     camera.lookAt(cur.look);
 
     // the lion walks to its place; the step bob follows how fast it is moving
     lion.position.copy(cur.lion);
     lion.rotation.y = cur.ry;
+    lion.scale.setScalar(cur.size);
     // keep his faded waist at the bottom of the screen (or `sink` below / above it)
     camera.updateMatrixWorld();
     const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), target = -1.04 - cur.sink;
@@ -149,14 +166,15 @@ export function initStage(canvas, { reduced, mobile }) {
       K.head.getWorldPosition(proj); proj.project(camera);
       lx = THREE.MathUtils.clamp((pointer.x - proj.x) * 1.3, -1, 1); ly = THREE.MathUtils.clamp((pointer.y - proj.y) * 1.5, -1, 1);
     }
+    if (intro) { lx = 0; ly = 0.15; }
     K.look(lx, ly);
     K.setRef(cur.cam); K.setNarrow(narrow);
 
-    // the stick points at the words of the section that fills the screen (not in the hero or the work)
+    // his gestures lean toward the words of the section that fills the screen (not in the hero or the work)
     {
       const c = { hero: cover(els.hero), about: cover(els.about), skills: cover(els.skills), work: cover(els.work), contact: cover(els.contact) };
       const best = Object.keys(c).reduce((a, b) => (c[b] > c[a] ? b : a));
-      // the orb stays an orb on the landing page; as the hero scrolls away it becomes the stick
+      // the orb stays beside him on the landing page; as the hero scrolls away it goes into his hand
       K.setMorph(THREE.MathUtils.clamp((0.85 - c.hero) / 0.5, 0, 1));
       let el = null;
       if (c[best] > 0.55) {
@@ -176,6 +194,31 @@ export function initStage(canvas, { reduced, mobile }) {
       } else K.pointAt(null);
     }
     K.update(dt, reduced, rawDt);
+
+    let light = 1;
+    if (intro) {
+      if (intro.run) intro.t = Math.min(INTRO, intro.t + rawDt);
+      const t = intro.t;
+      light = ss(1.4, 4.2, t);
+      // the camera: close on the orb, then back and around to the hero shot
+      const m = ss(1.1, 5.0, t);
+      lion.updateMatrixWorld(true); K.orbWorld(orbP);
+      camA.set(orbP.x - 0.25, orbP.y + 0.08, orbP.z + 1.15);
+      camB.copy(camera.position);
+      camera.position.lerpVectors(camA, camB, m);
+      camera.position.x += Math.sin(m * Math.PI) * 0.9;            // a gentle arc around him
+      camera.position.y += Math.sin(m * Math.PI) * 0.25;
+      lookB.lerpVectors(orbP, cur.look, ss(0.15, 1, m));
+      camera.lookAt(lookB);
+      camera.updateMatrixWorld();
+      // the pool of light spreads from the orb across the room
+      proj.copy(orbP).project(camera);
+      room.setDim(light, (proj.x + 1) / 2, (proj.y + 1) / 2, 0.18 + ss(0.9, 4.0, t) * 1.6);
+      K.setLight(0.08 + 0.92 * light);
+      scene.environmentIntensity = 0.45 * (0.1 + 0.9 * light);
+      if (intro.onTime) intro.onTime(t, INTRO);
+      if (t >= INTRO) { const d = intro.done; intro = null; room.setDim(1); K.setLight(1); scene.environmentIntensity = 0.45; d && d(); }
+    }
 
     if (pointer.has) {
       ndc.set(pointer.x, pointer.y); ray.setFromCamera(ndc, camera);
@@ -215,6 +258,14 @@ export function initStage(canvas, { reduced, mobile }) {
     stop() { cancelAnimationFrame(raf); raf = 0; },
     // (when the page is hidden the loop pauses and resumes by itself)
     renderOnce() { frame(); },
+    // the 3D intro: dark from now on; it plays once Kai and the studio have loaded. Resolves at the end.
+    intro(onTime) {
+      if (reduced) return Promise.resolve();
+      intro = { t: 0, run: false, onTime };
+      return new Promise((res) => { intro.done = res; readyAll().then(() => { if (intro) { intro.ready = true; intro.run = !window.__introHold; } }); });   // __introHold: a test hook that holds it at the start
+    },
+    skipIntro() { if (intro) { intro.run = true; intro.t = INTRO; } },
+    get introReady() { return !!(intro && intro.ready); },
     wave() { K.wave(); setTimeout(() => K.setHappy(hoverKai), 1600); },
   };
 }
