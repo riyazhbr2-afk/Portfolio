@@ -171,12 +171,12 @@ html.intro-on, html.intro-on body { overflow: hidden; }
   .hero-copy { max-width: none; right: max(5vw, 18px); bottom: 150px; }
   .hero-side { left: max(5vw, 18px); right: max(5vw, 18px); max-width: none; bottom: 28px; }
   .hero-side p { display: none; }
-  .hero::after { background: linear-gradient(to top, rgba(14, 16, 20, .72), rgba(14, 16, 20, .3) 34%, rgba(14, 16, 20, 0) 52%), linear-gradient(to bottom, rgba(14, 16, 20, .3), rgba(14, 16, 20, 0) 14%); }
+  .hero::after { background: linear-gradient(to top, rgba(14, 16, 20, .92), rgba(14, 16, 20, .86) 34%, rgba(14, 16, 20, .45) 46%, rgba(14, 16, 20, 0) 58%), linear-gradient(to bottom, rgba(14, 16, 20, .3), rgba(14, 16, 20, 0) 14%); }
   /* on phones the lion walks behind the reading sections: a frosted ivory sheet keeps the text crisp */
   .has3d .about, .has3d .work { background: rgba(243, 237, 226, .7); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
   .hero-copy, .hero-side { z-index: 1; }
   .turn-pin { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; padding-top: 80px; }
-  .turn-copy { grid-column: 1; grid-row: 3; align-self: end; padding: 18px 0 0; background: linear-gradient(transparent, rgba(243, 237, 226, .94) 30%); }
+  .turn-copy { grid-column: 1; grid-row: 3; align-self: end; padding: 36px 0 0; background: linear-gradient(rgba(243, 237, 226, 0), rgba(243, 237, 226, .95) 32px); margin: 0 -18px; padding-left: 18px; padding-right: 18px; }
   .turn-steps { min-height: 150px; }
   .case { grid-template-columns: minmax(0, 1fr); }
   .contact { grid-template-columns: minmax(0, 1fr); align-items: end; padding-top: 56svh; padding-bottom: 60px; }
@@ -208,3 +208,5 @@ html.intro-on, html.intro-on body { overflow: hidden; }
 .rm .turn-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px; min-height: 0; }
 .rm .turn-steps li { position: static; opacity: 1; transform: none; }
 .rm .turn-dots { display: none; }
+/* the hint sits under the logo on wide screens, clear of Kai's mane */
+@media (min-width: 901px) { .hint { left: 72px; transform: none; top: 84px; } }

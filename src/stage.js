@@ -3,7 +3,7 @@
 // off to one side for each section after it. The room is sharp in the hero; further down it
 // softens behind a light ivory veil, still recognisable but out of focus.
 import * as THREE from "three";
-import { createLion } from "./lion.js";
+import { createKai } from "./kaiphoto.js";
 import { createRoom } from "./room.js";
 
 const IVORY = "#f3ede2";
@@ -13,18 +13,18 @@ const IVORY = "#f3ede2";
 // Kai is shown waist up: his faded lower edge is kept at the bottom of the screen, `sink` lowers
 // it further (negative raises it, on phones, so he sits above the copy). Phones get their own framing.
 const SHOTS = {
-  hero:    { cam: [0, 2.2, 4.9], look: [0, 2.12, 0], lion: [0, 0, 0], sink: 0, ry: 0, veil: 0, blur: 0.12, fx: 0.5 },
-  about:   { cam: [-0.2, 2.2, 5.4], look: [-0.3, 2.1, -1], lion: [-1.9, 0, -0.6], sink: 0, ry: 0.28, veil: 0.5, blur: 1.4, fx: 0.42 },
-  skills:  { cam: [0, 2.2, 5.4], look: [0, 2.1, 0], lion: [-1.9, 0, -0.4], sink: 0, ry: 0.28, veil: 0.42, blur: 1.1, fx: 0.55 },
-  work:    { cam: [0, 2.3, 6], look: [0, 2.1, -2], lion: [3.9, 0, -4], sink: 0.75, ry: -0.3, veil: 0.55, blur: 1.6, fx: 0.62 },
-  contact: { cam: [0.2, 2.2, 5.4], look: [0.1, 2.1, 0], lion: [-1.9, 0, -0.2], sink: 0, ry: 0.28, veil: 0.4, blur: 1.0, fx: 0.4 },
+  hero:    { cam: [0, 2.2, 5.5], look: [0, 2.12, 0], lion: [-0.14, 0, 0], sink: 0, ry: 0, veil: 0, blur: 0.12, fx: 0.5 },
+  about:   { cam: [-0.2, 2.2, 5.4], look: [-0.3, 2.1, -1], lion: [-1.9, 0, -0.6], sink: 0, ry: 0.1, veil: 0.5, blur: 1.4, fx: 0.42 },
+  skills:  { cam: [0, 2.2, 5.4], look: [0, 2.1, 0], lion: [-1.9, 0, -0.4], sink: 0.2, ry: 0.1, veil: 0.42, blur: 1.1, fx: 0.55 },
+  work:    { cam: [0, 2.3, 6], look: [0, 2.1, -2], lion: [-1.9, 0, -0.4], sink: 2.4, ry: 0.1, veil: 0.55, blur: 1.6, fx: 0.62 },
+  contact: { cam: [0.2, 2.2, 5.4], look: [0.1, 2.1, 0], lion: [-1.9, 0, -0.2], sink: 0, ry: 0.1, veil: 0.4, blur: 1.0, fx: 0.4 },
 };
 const SHOTS_M = {
-  hero:    { cam: [0, 2.3, 5.6], look: [0, 2.3, 0], lion: [-0.14, 0, 0], sink: -0.62, ry: 0, veil: 0, blur: 0.12, fx: 0.48 },
-  about:   { cam: [0, 2.3, 7.7], look: [0, 2.3, -1], lion: [0.3, 0, -5], sink: 0, ry: -0.2, veil: 0.5, blur: 1.4, fx: 0.4 },
-  skills:  { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [0, 0, -0.5], sink: -0.75, ry: 0.12, veil: 0.42, blur: 1.1, fx: 0.55 },
-  work:    { cam: [0, 2.3, 7.9], look: [0, 2.3, -2], lion: [-0.3, 0, -6], sink: 0, ry: 0.2, veil: 0.55, blur: 1.6, fx: 0.62 },
-  contact: { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [0, 0, -1.4], sink: -1.08, ry: 0, veil: 0.4, blur: 1.0, fx: 0.45 },
+  hero:    { cam: [0, 2.3, 5.6], look: [0, 2.3, 0], lion: [-0.2, 0, 0], sink: -0.62, ry: 0, veil: 0, blur: 0.12, fx: 0.48 },
+  about:   { cam: [0, 2.3, 7.7], look: [0, 2.3, -1], lion: [0, 0, -1.3], sink: 2.6, ry: 0, veil: 0.5, blur: 1.4, fx: 0.4 },
+  skills:  { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [-0.1, 0, -1.3], sink: -0.8, ry: 0.12, veil: 0.42, blur: 1.1, fx: 0.55 },
+  work:    { cam: [0, 2.3, 7.9], look: [0, 2.3, -2], lion: [0, 0, -1.4], sink: 2.6, ry: 0, veil: 0.55, blur: 1.6, fx: 0.62 },
+  contact: { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [-0.1, 0, -1.4], sink: -0.95, ry: 0, veil: 0.4, blur: 1.0, fx: 0.45 },
 };
 const KEYS = ["hero", "about", "skills", "work", "contact"];
 
@@ -35,13 +35,13 @@ export function initStage(canvas, { reduced, mobile }) {
   } catch (e) { return null; }
   const gl = renderer.getContext();
   if (!gl || !renderer.capabilities.isWebGL2) return null;
-  const DPR = Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2);
+  let DPR = Math.min(window.devicePixelRatio || 1, mobile ? 1.25 : 1.75);
   renderer.setPixelRatio(DPR);
 
   const room = createRoom(renderer, { mobile, ivory: IVORY });
   const scene = new THREE.Scene();          // the sharp layer: the lion and the orb
   const camera = new THREE.PerspectiveCamera(mobile ? 36 : 34, 1, 0.1, 80);
-  const lion = createLion(); scene.add(lion);
+  const lion = createKai(); scene.add(lion);
   const K = lion.userData;
 
   /* ---------- pointer ---------- */
@@ -153,12 +153,28 @@ export function initStage(canvas, { reduced, mobile }) {
     renderer.autoClear = true;
     document.body.classList.toggle("on-photo", S.hero > 0.55);
   };
+  // if the device can't keep up, lower the resolution (never below 0.75) instead of stuttering
+  let slow = 0, samples = 0, acc = 0, lastT = performance.now();
+  const adapt = () => {
+    const now = performance.now(), ms = now - lastT; lastT = now;
+    if (ms > 200) return;                              // tab was hidden or a long pause: ignore
+    acc += ms; samples++;
+    if (samples < 45) return;
+    const avg = acc / samples; acc = 0; samples = 0;
+    if (avg > 26 && DPR > 0.75) { if (++slow >= 2) { DPR = Math.max(0.75, DPR - 0.25); renderer.setPixelRatio(DPR); resize(); slow = 0; } }
+    else slow = 0;
+  };
   let raf = 0;
-  const loop = () => { frame(); raf = requestAnimationFrame(loop); };
+  const loop = () => { frame(); adapt(); raf = requestAnimationFrame(loop); };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { cancelAnimationFrame(raf); raf = -1; }
+    else if (raf === -1) { raf = 0; clock.getDelta(); lastT = performance.now(); loop(); }
+  });
   return {
     state,
     start() { if (!raf) { clock.getDelta(); loop(); } },
     stop() { cancelAnimationFrame(raf); raf = 0; },
+    // (when the page is hidden the loop pauses and resumes by itself)
     renderOnce() { frame(); },
     wave() { K.wave(); setTimeout(() => K.setHappy(hoverKai), 1600); },
   };

@@ -38,7 +38,7 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/" 
   room.position.z = ROOM_Z; scene.add(room);
 
   /* ---------- dust drifting in the sunlight ---------- */
-  const DUST = mobile ? 90 : 200;
+  const DUST = mobile ? 50 : 160;
   const dp = new Float32Array(DUST * 3), dseed = [];
   for (let i = 0; i < DUST; i++) dseed.push([Math.random() * 14 - 7, Math.random() * 5 + 0.3, -2 - Math.random() * 9, Math.random() * 6.28]);
   const dg = new THREE.BufferGeometry(); dg.setAttribute("position", new THREE.BufferAttribute(dp, 3));
@@ -48,7 +48,7 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/" 
   scene.add(dust);
 
   /* ---------- blur and composite ---------- */
-  const scale = mobile ? 0.5 : 0.6;
+  const scale = mobile ? 0.4 : 0.55;
   const rtA = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: true });
   const rtB = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
   const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
