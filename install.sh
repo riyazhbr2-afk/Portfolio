@@ -25,6 +25,8 @@ add emilkowalski/skills
 add cloudai-x/threejs-skills
 # 9 The library (8, ThreeUI, is an npm package; the threeui skill below covers it)
 add MengTo/Skills
+# unslop: turns AI-looking UI into a designed interface (heydamir/unslop)
+add heydamir/unslop --skill unslop
 
 # Custom skills kept in this branch
 for d in "$HERE"/skills/*/; do
