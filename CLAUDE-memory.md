@@ -11,6 +11,7 @@ Source: Joanna Stoffregen's guide "9 Claude skills for websites that don't look 
   - `unslop` (heydamir/unslop): turns AI-looking UI into a designed interface; use it for site reviews.
   - The custom `threeui` skill.
   - `premium-hero-system`: the user's saved "Premium Hero System" playbook (20 AI tells audit, 6-step hero rebuild, copy rules). Use it to audit or rebuild heroes.
+  - Extra tools: `reverse-engineer-anything` (REA; its MCP server isn't installed), `ponytail` (+5: lean, minimal-change coding), `hallmark` (design for new pages only), `humanizer` (removes AI tells from writing), `last30days` (recent research across Reddit, X, YouTube…), `scrapling` (web scraping; needs `pip install scrapling`), `diagram-design` (editorial diagrams).
 - **To add or change a skill for good**, update that branch: put the skill in `skills/`, or add an install line to `install.sh`. Anything installed only in a session is lost when the session ends.
 - **ThreeUI** is a React package, not a skill. The `threeui` skill holds its Community catalogue: 43 components and 104 variants, each with a reference page and a preview screenshot.
   - Use the skill to choose a ThreeUI section, then install it with `npm install @designcodeio/threeui three`.

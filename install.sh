@@ -28,6 +28,22 @@ add MengTo/Skills
 # unslop: turns AI-looking UI into a designed interface (heydamir/unslop)
 add heydamir/unslop --skill unslop
 
+# Extra tools (Dec 2026): copied straight from each repo, one skill folder at a time
+grab() {   # grab owner/repo path/in/repo [name]
+  local tmp; tmp="$(mktemp -d)"; local name="${3:-$(basename "$2")}"
+  if timeout 300 git clone -q --depth 1 "https://github.com/$1" "$tmp/r" 2>/dev/null && [ -f "$tmp/r/$2/SKILL.md" ]; then
+    rm -rf "${SKILLS_DIR:?}/$name" && cp -r "$tmp/r/$2" "$SKILLS_DIR/$name" && echo "==> grabbed $name"
+  else echo "==> FAILED $1 $2"; fi
+  rm -rf "$tmp"
+}
+grab morluto/rea .agents/skills/reverse-engineer-anything        # REA
+for s in ponytail ponytail-review ponytail-audit ponytail-help ponytail-debt ponytail-gain; do grab DietrichGebert/ponytail "skills/$s"; done
+grab Nutlope/hallmark skills/hallmark
+grab blader/humanizer . humanizer
+grab mvanhorn/last30days-skill skills/last30days
+grab D4Vinci/Scrapling agent-skill/Scrapling-Skill scrapling
+grab cathrynlavery/diagram-design skills/diagram-design
+
 # Custom skills kept in this branch
 for d in "$HERE"/skills/*/; do
   name="$(basename "$d")"
