@@ -56,18 +56,34 @@ const root = document.documentElement;
 if (reduced) root.classList.add("rm");
 
 /* ---------- 3D stage ---------- */
-const stage = initStage($("#stage"), { reduced, mobile });
-// if the phone runs out of graphics memory and drops the 3D, show the still picture of Kai in the studio instead
-$("#stage").addEventListener("webglcontextlost", () => {
-  root.classList.add("no3d"); root.classList.remove("intro-on");
+let stage = null;
+try { stage = initStage($("#stage"), { reduced, mobile }); } catch (e) { console.error(e); stage = null; }
+// if the 3D can't run (no WebGL, out of graphics memory, errors, or nothing drawn in time), the page carries on
+// with the still picture of Kai in the studio: never a dark or empty screen
+const fail3d = () => {
+  if (root.classList.contains("no3d")) return;
+  root.classList.add("no3d"); root.classList.remove("intro-on", "has3d");
+  try { stage && stage.stop3d(); } catch (e) {}
   const intro = document.querySelector("#intro"); if (intro) intro.remove();
-  document.querySelectorAll(".hidden-bld").forEach((el) => el.classList.remove("hidden-bld", "bld"));
-  if (lenis) lenis.start();
-});
+  document.querySelectorAll(".hidden-bld, .bld, .building").forEach((el) => el.classList.remove("hidden-bld", "bld", "building"));
+  try { sessionStorage.setItem("kai-intro", "1"); } catch (e) {}
+  try { lenis && lenis.start(); } catch (e) {}
+};
+$("#stage").addEventListener("webglcontextlost", fail3d);
+window.addEventListener("stage-fail", fail3d);
 if (!stage) root.classList.add("no3d");
 else {
   root.classList.add("has3d");
-  stage.renderOnce();
+  try { stage.renderOnce(); } catch (e) { console.error(e); }
+  // the poster gives way once the studio and Kai are drawing (during the intro, the intro decides);
+  // if nothing is drawn within 10 s, switch to the still picture for good
+  const t1 = performance.now();
+  const watch = setInterval(() => {
+    if (root.classList.contains("no3d")) return clearInterval(watch);
+    if (stage.health.good >= 3 && !root.classList.contains("intro-on")) root.classList.add("live3d");
+    if (root.classList.contains("live3d")) clearInterval(watch);
+    else if (performance.now() - t1 > 10000) { clearInterval(watch); fail3d(); }
+  }, 250);
   requestAnimationFrame(() => $("#loader").classList.add("done"));
   // the studio stays faintly behind every section, so the stage always renders
   stage.start();
@@ -245,12 +261,18 @@ if (!reduced) {
     }).then(finish);
     $("#intro-skip").addEventListener("click", () => stage.skipIntro());
     window.addEventListener("keydown", (e) => { if (e.key === "Escape") stage.skipIntro(); });
-    // never keep the hero waiting: if the studio and Kai aren't ready within 7 s, show the site straight away
+    // the intro plays only once the studio and Kai are loaded AND the device draws them smoothly (about 18 frames
+    // a second or better); until then the poster shows. If that isn't so within 5 s, skip it and show the hero.
     // (finish() doesn't depend on the render loop, so the hero appears even if 3D stalls)
-    if (!window.__introHold) {
-      setTimeout(() => { if (!stage.introReady && !done) { stage.skipIntro(); finish(); } }, 7000);
-      setTimeout(() => { if (!done) { stage.skipIntro(); finish(); } }, 26000);   // whatever happens, the hero is up by 26 s
-    }   // (__introHold: test hook)
+    const t0 = performance.now();
+    const gate = setInterval(() => {
+      if (done || root.classList.contains("no3d")) return clearInterval(gate);
+      const h = stage.health;
+      if (stage.introReady && h.good >= 15 && h.ms < 55) { clearInterval(gate); root.classList.add("live3d"); stage.playIntro(); return; }
+      if (stage.introReady && window.__introHold) { clearInterval(gate); root.classList.add("live3d"); return; }   // test hook
+      if (performance.now() - t0 > 5000) { clearInterval(gate); stage.skipIntro(); finish(); }
+    }, 200);
+    setTimeout(() => { if (!done && !window.__introHold) { stage.skipIntro(); finish(); } }, 18000);   // whatever happens, the hero is up by 18 s
   }
 }
 

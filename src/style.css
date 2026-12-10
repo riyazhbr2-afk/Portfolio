@@ -67,6 +67,10 @@ html.has3d, .has3d body { background: transparent; }
 .fallback { display: none; }
 .no3d .fallback { display: block; }
 .no3d #stage { display: none; }
+/* the landing page as a picture, shown at once and kept until the 3D is really drawing (or for good if it can't) */
+#poster { position: fixed; inset: 0; z-index: 0; pointer-events: none; transition: opacity .6s var(--ease), visibility .6s; }
+#poster img { width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.live3d #poster, .no3d #poster { opacity: 0; visibility: hidden; }
 
 /* ---------- intro: plays over the live 3D stage ---------- */
 .intro { position: fixed; inset: 0; z-index: 60; pointer-events: none; transition: opacity .8s var(--ease), visibility .8s; }
@@ -235,6 +239,7 @@ html.intro-on, html.intro-on body { overflow: hidden; }
   .about-text .w { opacity: 1; }
 }
 .no3d .turn, .no3d .hero, .no3d .contact { background: var(--ivory); }
+.no3d .hero { isolation: isolate; }   /* so the still picture (z-index -2) sits above the hero's own background */
 .turn-stage img { width: min(640px, 90vw); height: auto; border-radius: 24px; margin: 0 auto; }
 .rm .turn-pin { height: auto; display: block; }
 .rm .turn-stage { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 28px 0; }

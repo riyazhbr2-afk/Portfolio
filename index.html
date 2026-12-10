@@ -16,6 +16,7 @@
 
 <!-- one 3D stage for the whole page; see-through sections reveal it -->
 <canvas id="stage" aria-hidden="true"></canvas>
+<picture id="poster" aria-hidden="true"><source media="(max-width: 760px)" srcset="img/lion/still-m.webp"><img src="img/lion/still.webp" alt="" width="1600" height="1000"></picture>
 <div class="loader" id="loader" aria-hidden="true"><span></span></div>
 
 <!-- INTRO: the studio's lamps click on; Kai, whole, waves, introduces himself and Kinetix AI by the
@@ -42,7 +43,7 @@
 
   <!-- HERO: Kai the lion stands in the middle of the studio -->
   <section class="hero see" id="hero" aria-labelledby="hero-title">
-    <img class="fallback hero-fallback" src="img/lion/still.webp" alt="Kai, a lion in a cream tuxedo jacket and sunglasses, standing in the bright white Kinetix AI studio" width="1344" height="756">
+    <picture class="fallback"><source media="(max-width: 760px)" srcset="img/lion/still-m.webp"><img class="hero-fallback" src="img/lion/still.webp" alt="Kai, a lion in a cream tuxedo jacket and glasses, standing in front of the Kinetix AI logo in the bright white studio" width="1600" height="1000"></picture>
     <div class="hero-copy">
       <p class="hero-hi">Hi, I'm Kai. <span data-site="name">Kinetix AI</span> built me.</p>
       <h1 id="hero-title">AI that does the busywork</h1>
@@ -70,7 +71,7 @@
         <p class="turn-hint">Keep scrolling, Kai shows each one</p>
       </div>
       <div class="turn-stage fallback" aria-hidden="true">
-        <img src="img/lion/still.webp" alt="" width="1344" height="756" loading="lazy">
+        <img src="img/lion/still.webp" alt="" width="1600" height="1000" loading="lazy">
       </div>
       <div class="turn-copy">
         <ol class="turn-steps" id="turn-steps"></ol>
@@ -151,7 +152,7 @@
 
   <!-- CONTACT: Kai walks back up front -->
   <section class="contact see" id="contact" aria-labelledby="contact-title">
-    <img class="fallback contact-fallback" src="img/lion/still.webp" alt="" width="1344" height="756" loading="lazy">
+    <img class="fallback contact-fallback" src="img/lion/still.webp" alt="" width="1600" height="1000" loading="lazy">
     <div class="contact-copy">
       <h2 id="contact-title">Got busywork you'd like gone?</h2>
       <p class="contact-sub">Tell us what eats your team's week. Kai and I will tell you what can run on its own.</p>

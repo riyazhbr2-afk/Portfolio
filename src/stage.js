@@ -38,7 +38,7 @@ const KEYS = ["hero", "about", "skills", "work", "contact"];
 export function initStage(canvas, { reduced, mobile }) {
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, alpha: false, powerPreference: mobile ? "default" : "high-performance" });   // phones: less graphics memory
   } catch (e) { return null; }
   const gl = renderer.getContext();
   if (!gl || !renderer.capabilities.isWebGL2) return null;
@@ -235,7 +235,7 @@ export function initStage(canvas, { reduced, mobile }) {
       const best = Object.keys(c).reduce((a, b) => (c[b] > c[a] ? b : a));
       // the orb stays beside him on the landing page; as the hero scrolls away it goes into his hand
       K.setMorph(THREE.MathUtils.clamp((0.85 - c.hero) / 0.5, 0, 1));
-      floatShow = THREE.MathUtils.clamp((c.hero - 0.45) / 0.4, 0, 1);
+      floatShow = window.__noFloat ? 0 : THREE.MathUtils.clamp((c.hero - 0.45) / 0.4, 0, 1);   // (__noFloat: used to take the poster picture)
       let el = null;
       if (c[best] > 0.55) {
         if (best === "about") el = document.getElementById("about-text");
@@ -364,16 +364,27 @@ export function initStage(canvas, { reduced, mobile }) {
     else slow = 0;
   };
   let raf = 0;
+  // health, for main.js: frames drawn with the studio and Kai loaded, how long they take, and errors in a row
+  const health = { good: 0, ms: 999, errors: 0 };
+  let healthT = 0;
   // never let one bad frame stop the page: keep looping, and if the intro is playing, end it so the hero shows
   const loop = () => {
-    try { frame(); adapt(); }
-    catch (e) {
+    try {
+      frame(); adapt(); health.errors = 0;
+      if (room.ready && kaiLoaded) {
+        const now = performance.now();
+        if (healthT) { const ms = Math.min(500, now - healthT); health.ms = health.good < 2 ? ms : health.ms * 0.85 + ms * 0.15; }
+        healthT = now; health.good++;
+      }
+    } catch (e) {
       console.error(e);
+      if (++health.errors >= 3) window.dispatchEvent(new Event("stage-fail"));
       if (intro) { try { endIntro(); } catch (e2) { const d = intro && intro.done; intro = null; d && d(); } }
     }
     raf = requestAnimationFrame(loop);
   };
   document.addEventListener("visibilitychange", () => {
+    if (raf === -2) return;   // the 3D was switched off
     if (document.hidden) { cancelAnimationFrame(raf); raf = -1; }
     else if (raf === -1) { raf = 0; clock.getDelta(); lastT = performance.now(); loop(); }
   });
@@ -387,9 +398,13 @@ export function initStage(canvas, { reduced, mobile }) {
     intro(onTime) {
       if (reduced) return Promise.resolve();
       intro = { t: 0, run: false, onTime };
-      return new Promise((res) => { intro.done = res; readyAll().then(() => { if (intro) { intro.ready = true; intro.run = !window.__introHold; } }); });   // __introHold: a test hook that holds it at the start
+      return new Promise((res) => { intro.done = res; readyAll().then(() => { if (intro) intro.ready = true; }); });
     },
     skipIntro() { if (intro) { intro.run = true; intro.t = INTRO; } },
+    // main.js starts the intro once the device draws the studio smoothly (__introHold: a test hook that holds it at the start)
+    playIntro() { if (intro && intro.ready && !window.__introHold) intro.run = true; },
+    get health() { return health; },
+    stop3d() { cancelAnimationFrame(raf); raf = -2; },
     INTRO_LINES: LINES, INTRO_CUT: CUT,
     // when main.js builds each piece of the page: one per lamp, then the headline at sunrise, the rest as the orb forms
     INTRO_BEATS: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => CUT + 0.15 + i * 0.16),
