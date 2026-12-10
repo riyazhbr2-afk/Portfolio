@@ -203,6 +203,7 @@ if (!reduced) {
     const bar = $("#intro-progress"), cap1 = $("#cap1"), cap2 = $("#cap2");
     const step = 0.16;
     stage.intro((t, total) => {
+      intro.classList.add("live");                                // Skip shows only once the intro is playing
       bar.style.width = (t / total) * 100 + "%";
       cap1.classList.toggle("on", t > 0.5 && t < 2.3);
       cap2.classList.toggle("on", t > 2.5 && t < 4.3);
@@ -211,8 +212,9 @@ if (!reduced) {
     }).then(finish);
     $("#intro-skip").addEventListener("click", () => stage.skipIntro());
     window.addEventListener("keydown", (e) => { if (e.key === "Escape") stage.skipIntro(); });
-    // never get stuck: if the models haven't loaded after 12 s, go straight to the site
-    setTimeout(() => { if (!stage.introReady && !done) { stage.skipIntro(); } }, 12000);
+    // never keep the hero waiting: if the 3D isn't ready within 3.5 s, show the site straight away
+    // (finish() doesn't depend on the render loop, so the hero appears even if 3D stalls)
+    setTimeout(() => { if (!stage.introReady && !done) { stage.skipIntro(); finish(); } }, 3500);
   }
 }
 

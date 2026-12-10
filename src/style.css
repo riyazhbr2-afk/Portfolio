@@ -73,7 +73,7 @@ html.has3d, .has3d body { background: transparent; }
 .intro-cap.intro-big.on { transform: none; }
 @media (min-width: 901px) { .intro-big { left: auto; right: max(5vw, 20px); bottom: clamp(96px, 14vh, 140px); text-align: right; } }   /* clear of Kai as the camera arcs past him */
 .intro-ui { transition: opacity .4s var(--ease); }
-.intro.late .intro-ui { opacity: 0; pointer-events: none; }
+.intro:not(.live) .intro-ui, .intro.late .intro-ui { opacity: 0; pointer-events: none; }
 .intro-cap.on { opacity: 1; transform: translate(-50%, 0); filter: blur(0); }
 .intro-ui { position: absolute; right: max(4vw, 16px); bottom: max(5vh, 24px); display: flex; gap: 8px; pointer-events: auto; }
 .intro-btn { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid rgba(243, 237, 226, .4); background: rgba(14, 16, 20, .35); color: var(--ivory); font: 500 15px var(--sans); cursor: pointer; transition: background-color .2s var(--ease), color .2s var(--ease); }
