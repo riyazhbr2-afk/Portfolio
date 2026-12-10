@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { createKai } from "./kai3d.js";
 import { createFloaters } from "./floaters.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { createRoom } from "./room3d.js";
+import { createRoom, fromPlan } from "./room3d.js";
 
 const IVORY = "#f3ede2";
 
@@ -120,13 +120,16 @@ export function initStage(canvas, { reduced, mobile }) {
     [5.9, 8.6, "We build AI agents and automations that take the busywork off businesses."],
     [8.8, 11.0, "Let me show you around."],
   ];
-  // where he starts (by the desks, the sign and the video wall behind him) and where he ends (his place in the hero)
-  const P1 = new THREE.Vector3(0.6, 0, -6.4), P2 = new THREE.Vector3(-0.14, 0, 0);
-  // camera shots, [position, look-at] for wide and narrow screens
+  // where he starts (2.6 m in front of the sign and the video wall, between the desks and the screen table)
+  // and where he ends (his place in the hero). Positions come from the studio's plan, in metres.
+  const P1 = fromPlan(-0.5, 6.98).setY(0), P2 = new THREE.Vector3(-0.14, 0, 0);
+  const plan = (x, y, z) => fromPlan(x, y, z).toArray();
+  const WALL = plan(-3.64, 6.1, 3.0);                // between the sign and the video wall
+  // camera shots, [position, look-at] for wide and narrow screens: all of them face the logo wall
   const SH = {
-    open:    { d: [[8.4, 3.2, 3.6], [-4.0, 3.0, -11.5]], m: [[7.6, 3.4, 4.6], [-2.4, 3.0, -9.5]] },
-    present: { d: [[7.2, 2.9, 2.2], [-4.4, 2.9, -11.0]], m: [[6.6, 3.0, 3.4], [-2.2, 2.6, -9.0]] },
-    arrive:  { d: [[1.0, 2.2, 9.4], [0.0, 1.5, 0.0]], m: [[0.6, 2.2, 10.6], [0.0, 1.5, 0.0]] },
+    open:    { d: [plan(6.85, 9.02, 3.0), WALL], m: [plan(6.85, 9.02, 3.2), plan(-3.64, 6.1, 2.8)] },
+    present: { d: [plan(4.1, 8.5, 1.9), plan(-3.0, 6.3, 2.4)], m: [plan(4.6, 8.7, 2.0), plan(-2.0, 6.6, 2.0)] },
+    arrive:  { d: [[0.4, 2.2, 5.6], [0.0, 1.6, 0.0]], m: [[0.25, 2.25, 5.7], [0.0, 1.7, 0.0]] },   // not further back: a pod stands behind
   };
   const lampK = (t) => t < 0 ? 0 : t < 0.07 ? 1 : t < 0.13 ? 0.3 : t < 0.19 ? 0.9 : t < 0.24 ? 0.55 : Math.min(1, 0.55 + (t - 0.24) * 3);   // a click and a flicker
   let lampsW = null;                    // the lamps in world space

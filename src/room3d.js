@@ -3,7 +3,7 @@
 // skylight. The sign and screens are sharp images on their own; the glass is drawn see-through. It reacts
 // to the cursor:
 //   - true parallax: the room is 3D, so moving the pointer moves the view through it
-//   - office chairs swivel when the pointer passes over them, and settle back
+//   - empty office chairs swivel when the pointer passes over them, and settle back
 //   - the globe pendants and the ring light swing when brushed, and sway with fast pointer moves
 //   - the plants rustle where the pointer passes
 //   - lights glow brighter under the pointer
@@ -14,7 +14,22 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 
 const S = 2.0;                                  // world units per metre (Kai is about a metre tall to the waist)
-const ROOM_AT = new THREE.Vector3(0, -1.2, -2.5);   // where the model's origin goes: floor 1.7 m below the eye
+// Where Kai stands in the studio's plan (Blender metres) and which way the camera looks (degrees in the plan):
+// in the middle of the atrium, facing the curved wall with the Kinetix AI sign and the video wall, as in the
+// reference. The room is turned and moved so that spot is the world origin and that direction is -z.
+const KAI_PLAN = [3.0, 7.95], VIEW_PLAN = 192.0;
+const FLOOR_Y = -1.2;                                  // floor 1.7 m below the eye
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
+const ROT = Math.PI - Math.atan2(Math.cos(VIEW_PLAN * Math.PI / 180), -Math.sin(VIEW_PLAN * Math.PI / 180));
+const ROOM_AT = (() => {
+  const k = new THREE.Vector3(KAI_PLAN[0], 0, -KAI_PLAN[1]).multiplyScalar(2.0).applyAxisAngle(Y_AXIS, ROT);
+  return new THREE.Vector3(-k.x, FLOOR_Y, -k.z);
+})();
+// a point in the plan (x, y, height in metres) -> world
+export const fromPlan = (x, y, z = 0) => new THREE.Vector3(x, z, -y).multiplyScalar(2.0).applyAxisAngle(Y_AXIS, ROT).add(ROOM_AT);
+// chairs tucked under their desks so Kai's walk in the intro is clear (metres, in the plan)
+const TUCK = { chair6: [0, -0.6], chair7: [0, -0.45] };
+const LIFT = 1.4;                                        // metres the pendants are raised
 const SKY_ROT = Math.PI / 2;
 const DECALS = { sign: "d_sign.png", videowall: "d_video.jpg", alcovetv: "d_wave.jpg", board0: "d_board.jpg", board1: "d_board.jpg",
   tablescreen: "d_table.jpg", screensA: "scr_code.jpg", screensB: "scr_dash.jpg" };
@@ -32,7 +47,7 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
   photo.position.z = -14; photo.renderOrder = -2; scene.add(photo);
 
   /* ---------- the studio ---------- */
-  const room = new THREE.Group(); room.position.copy(ROOM_AT); room.scale.setScalar(S); scene.add(room);
+  const room = new THREE.Group(); room.position.copy(ROOM_AT); room.rotation.y = ROT; room.scale.setScalar(S); scene.add(room);
   const chairs = [], swings = [], glows = [];
   let plants = null, ready = false;
   const plantU = { uHover: { value: new THREE.Vector3(1e3, 0, 0) }, uAmt: { value: 0 }, uTime: { value: 0 } };
@@ -87,7 +102,10 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
       });
       g.scene.traverse((o) => {
         const n = o.name || "";
-        if (/^chair\d$/.test(n)) chairs.push({ o, base: o.rotation.y, a: 0, v: 0 });
+        if (TUCK[n]) { o.position.x += TUCK[n][0]; o.position.z -= TUCK[n][1]; }
+        if (/^globe\d$/.test(n) || n === "ring") o.position.y += LIFT;   // hung higher, clear of the sign and the screen
+        // chairs 0, 1, 3, 4 and 5 have people sitting on them, so only the empty ones swivel
+        if (/^chair[2678]$/.test(n)) chairs.push({ o, base: o.rotation.y, a: 0, v: 0 });
         if (/^globe\d$/.test(n) || n === "ring") swings.push({ o, ax: 0, az: 0, vx: 0, vz: 0, len: n === "ring" ? 3.8 : 3.4 });
         if (/^globe\d$/.test(n) || n === "ring") glows.push({ o, k: 0 });
       });
@@ -102,7 +120,7 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
     sky = t; if (ready) scene.background = t;
     // the panorama was rendered looking along Blender's +y (three's -z); three puts an equirect's centre at +x
     const r = new URLSearchParams(location.search).get("skyrot");
-    scene.backgroundRotation.set(0, r !== null ? +r : SKY_ROT, 0);
+    scene.backgroundRotation.set(0, (r !== null ? +r : SKY_ROT) + ROT, 0);
   });
   let sky = null;
 
