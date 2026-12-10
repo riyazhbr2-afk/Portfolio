@@ -43,6 +43,7 @@ grab blader/humanizer . humanizer
 grab mvanhorn/last30days-skill skills/last30days
 grab D4Vinci/Scrapling agent-skill/Scrapling-Skill scrapling
 grab cathrynlavery/diagram-design skills/diagram-design
+grab TerminalSkills/skills skills/onyx-ai                        # Onyx (self-hosted AI chat platform)
 
 # Custom skills kept in this branch
 for d in "$HERE"/skills/*/; do
