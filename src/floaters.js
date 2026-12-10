@@ -58,7 +58,7 @@ export function createFloaters() {
     const shell = new THREE.Mesh(ext(s, 0.035), ivory); b.add(shell);
     const dots = [0, 1, 2].map((i) => { const d = new THREE.Mesh(new THREE.SphereGeometry(0.026, 16, 12), orange); d.position.set(-0.08 + i * 0.08, 0.02, 0.04); b.add(d); return d; });
     return { dots };
-  }, { d: [-0.95, 2.45, 0.25], m: [-0.66, 2.2, 0.3] });
+  }, { d: [-1.5, 2.15, 0.1], m: [-0.66, 2.2, 0.3] });
 
   // funnel with leads dropping through: lead capture
   add("funnel", "Lead capture", (b) => {
