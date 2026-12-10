@@ -14,20 +14,20 @@ const IVORY = "#f3ede2";
 // its turn (ry), how veiled and blurred the room is, which part of the photo is centred, and how big Kai is.
 // Kai is shown waist up: his faded lower edge is kept at the bottom of the screen, `sink` lowers
 // it further (negative raises it, on phones, so he sits above the copy). Phones get their own framing.
-// the hero is the wide view of the atrium, as in the reference picture: Kai stands whole on the floor in front,
-// the logo wall and the video wall on the left, desks and pods in the middle, the balconies above (plan metres)
+// the hero frames Kai close, from the hips up, as in the reference picture: the logo wall and the reception desk
+// behind him on the left, the atrium's balconies and desks on the right (plan metres)
 const P = (x, y, z) => fromPlan(x, y, z).toArray();
-const HERO_D = { cam: P(2.33, -2.05, 1.62), look: P(-1.15, 8.64, 1.75) };
-const HERO_M = { cam: P(3.9, -1.57, 1.4), look: P(0.09, 3.06, 0.02) };     // on Kai's line to the video wall, looking down a little so he sits above the headline
+const HERO_D = { cam: P(-0.51, -1.92, 1.2), look: P(-1.88, 2.88, 1.99) };   // chest height, looking up a little, as in the reference
+const HERO_M = { cam: P(-0.47, -2.12, 1.3), look: P(-2.59, 2.41, 1.3) };   // Kai on the right, the logo beside his head on the left
 const SHOTS = {
-  hero:    { ...HERO_D, lion: [0, 0, 0], sink: 0, ry: 0, veil: 0, blur: 0, fx: 0.5, size: 1, full: 1, fov: 52 },
+  hero:    { ...HERO_D, lion: [0, 0, 0], sink: 0, ry: 0, veil: 0, blur: 0, fx: 0.5, size: 1, full: 1, fov: 38 },
   about:   { cam: [-0.2, 2.2, 5.4], look: [-0.3, 2.1, -1], lion: [-1.9, 0, -0.6], sink: 0, ry: 0.16, veil: 0.5, blur: 1.4, fx: 0.42, size: 1.16, full: 0, fov: 34 },
   skills:  { cam: [0, 2.2, 5.4], look: [0, 2.1, 0], lion: [-1.9, 0, -0.4], sink: 0.2, ry: 0.16, veil: 0.42, blur: 1.1, fx: 0.55, size: 1.16, full: 0, fov: 34 },
   work:    { cam: [0, 2.3, 6], look: [0, 2.1, -2], lion: [-1.9, 0, -0.4], sink: 2.4, ry: 0.16, veil: 0.55, blur: 1.6, fx: 0.62, size: 1.0, full: 0, fov: 34 },
   contact: { cam: [0.2, 2.2, 5.4], look: [0.1, 2.1, 0], lion: [-1.9, 0, -0.2], sink: 0, ry: 0.16, veil: 0.4, blur: 1.0, fx: 0.4, size: 1.16, full: 0, fov: 34 },
 };
 const SHOTS_M = {
-  hero:    { ...HERO_M, lion: [0, 0, 0], sink: 0, ry: 0.414, veil: 0, blur: 0, fx: 0.48, size: 1, full: 1, fov: 64 },
+  hero:    { ...HERO_M, lion: [0, 0, 0], sink: 0, ry: 0, veil: 0, blur: 0, fx: 0.48, size: 1, full: 1, fov: 70 },
   about:   { cam: [0, 2.3, 7.7], look: [0, 2.3, -1], lion: [0, 0, -1.3], sink: 2.6, ry: 0, veil: 0.5, blur: 1.4, fx: 0.4, size: 1.0, full: 0, fov: 36 },
   skills:  { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [-0.1, 0, -1.3], sink: -0.62, ry: 0.12, veil: 0.42, blur: 1.1, fx: 0.55, size: 1.06, full: 0, fov: 36 },
   work:    { cam: [0, 2.3, 7.9], look: [0, 2.3, -2], lion: [0, 0, -1.4], sink: 2.6, ry: 0, veil: 0.55, blur: 1.6, fx: 0.62, size: 1.0, full: 0, fov: 36 },
@@ -56,7 +56,7 @@ export function initStage(canvas, { reduced, mobile }) {
     hideKai: (v = true) => { lion.visible = !v; },
     kaiPose: () => ({ yaw: +lion.rotation.y.toFixed(2), at: lion.position.toArray().map((x) => +x.toFixed(2)), cam: camera.position.toArray().map((x) => +x.toFixed(2)) }),
     // what the pointer at (x, y) will be over once the eased camera has settled there
-    hitAt: (x, y) => { const c = camera.clone(); c.position.set(cur.cam.x + x * PAR_X, cur.cam.y + y * PAR_Y, cur.cam.z); c.lookAt(cur.look); return room.hitTest(c, x, y); },
+    hitAt: (x, y) => { const c = camera.clone(); const k = Math.min(1, (cur.cam.distanceTo(cur.lion) / 5.4) ** 2); c.position.set(cur.cam.x + x * PAR_X * k, cur.cam.y + y * PAR_Y * k, cur.cam.z); c.lookAt(cur.look); return room.hitTest(c, x, y); },
   };
   { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose(); }
   scene.environmentIntensity = 0.45;
@@ -108,7 +108,7 @@ export function initStage(canvas, { reduced, mobile }) {
     out.hero = cover(els.hero); out.skills = cover(els.skills);
     return out;
   };
-  const cur = { cam: new THREE.Vector3(...SHOTS.hero.cam), look: new THREE.Vector3(...SHOTS.hero.look), lion: new THREE.Vector3(), ry: 0, veil: 0, blur: 0.12, fx: 0.5, sink: 0, size: 1, full: 1, fov: mobile ? 64 : 52 };
+  const cur = { cam: new THREE.Vector3(...SHOTS.hero.cam), look: new THREE.Vector3(...SHOTS.hero.look), lion: new THREE.Vector3(), ry: 0, veil: 0, blur: 0.12, fx: 0.5, sink: 0, size: 1, full: 1, fov: mobile ? 70 : 38 };
   let first = true;
 
   /* ---------- intro: Kai introduces himself and Kinetix AI, in the studio.
@@ -189,7 +189,9 @@ export function initStage(canvas, { reduced, mobile }) {
     const steer = pointer.has && !reduced && !intro;
     par.x += ((steer ? pointer.x : 0) - par.x) * kp;
     par.y += ((steer ? pointer.y : 0) - par.y) * kp;
-    camera.position.set(cur.cam.x + par.x * PAR_X, cur.cam.y + par.y * PAR_Y, cur.cam.z);
+    // close to Kai (the hero) the same drift would swing him across the screen, so it shrinks with the distance
+    const parK = Math.min(1, (cur.cam.distanceTo(cur.lion) / 5.4) ** 2);
+    camera.position.set(cur.cam.x + par.x * PAR_X * parK, cur.cam.y + par.y * PAR_Y * parK, cur.cam.z);
     camera.lookAt(cur.look);
     if (Math.abs(camera.fov - cur.fov) > 0.01) { camera.fov = cur.fov; camera.updateProjectionMatrix(); }
 

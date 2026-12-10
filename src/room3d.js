@@ -17,9 +17,9 @@ const S = 2.0;                                  // world units per metre (Kai is
 // Where Kai stands in the studio's plan (Blender metres) and which way the camera looks (degrees in the plan):
 // in the middle of the atrium, facing the curved wall with the Kinetix AI sign and the video wall, as in the
 // reference. The room is turned and moved so that spot is the world origin and that direction is -z.
-// Kai's mark for the hero: on the open floor in front of the whiteboards, seen from the front right the way the
-// reference picture sees the atrium (VIEW_PLAN = 180 + the bearing from Kai to the hero camera, in degrees)
-const KAI_PLAN = [1.3, 1.6], VIEW_PLAN = 105.75;
+// Kai's mark for the hero: in front of the reception desk, close to the camera, with the logo wall behind him on
+// the left and the atrium on the right, the way the reference picture frames him (VIEW_PLAN = 180 + the bearing from Kai to the hero camera, in degrees)
+const KAI_PLAN = [-1.0, -0.4], VIEW_PLAN = 107.9;
 const FLOOR_Y = -1.2;                                  // floor 1.7 m below the eye
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const ROT = Math.PI - Math.atan2(Math.cos(VIEW_PLAN * Math.PI / 180), -Math.sin(VIEW_PLAN * Math.PI / 180));

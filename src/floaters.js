@@ -51,7 +51,7 @@ export function createFloaters() {
     const hub = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.012, 8, 24), orange); big.add(hub);
     const small = new THREE.Mesh(ext(gearShape(0.09, 6, 0.025), 0.04), orange); small.position.set(0.19, 0.11, 0.01); b.add(small);
     return { big, small };
-  }, { d: [-1.3, 1.6, 0.1], m: [-0.78, 1.55, 0.25] });
+  }, { d: [1.74, 1.62, -0.1], m: [-0.78, 1.5, 0.25] });
 
   // chat bubble with typing dots: AI agents
   add("bubble", "AI agents", (b) => {
@@ -59,7 +59,7 @@ export function createFloaters() {
     const shell = new THREE.Mesh(ext(s, 0.035), ivory); b.add(shell);
     const dots = [0, 1, 2].map((i) => { const d = new THREE.Mesh(new THREE.SphereGeometry(0.026, 16, 12), orange); d.position.set(-0.08 + i * 0.08, 0.02, 0.04); b.add(d); return d; });
     return { dots };
-  }, { d: [-1.5, 2.15, 0.1], m: [-0.66, 2.2, 0.3] });
+  }, { d: [0.95, 1.95, 0.1], m: [-0.45, 2.6, 0.3] });
 
   // funnel with leads dropping through: lead capture
   add("funnel", "Lead capture", (b) => {
@@ -70,14 +70,14 @@ export function createFloaters() {
     const leads = [0, 1, 2].map(() => { const l = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 10), hot); b.add(l); return l; });
     b.rotation.x = 0.35;
     return { leads };
-  }, { d: [-0.95, 0.85, 0.45], m: null });
+  }, { d: null, m: null });
 
   // lightning bolt: triggered workflows
   add("bolt", "Triggered workflows", (b) => {
     const s = new THREE.Shape(); [[0.03, 0.2], [-0.09, -0.01], [-0.01, -0.01], [-0.05, -0.2], [0.1, 0.04], [0.02, 0.04], [0.07, 0.2]].forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y));
     const bolt = new THREE.Mesh(ext(s, 0.04, 0.008), orange.clone()); b.add(bolt);
     return { bolt };
-  }, { d: [0.95, 2.5, 0.1], m: [0.68, 2.72, 0.2] });
+  }, { d: [1.2, 2.5, 0.1], m: [0.68, 2.72, 0.2] });
 
   // pipeline board: the CRM (a lead card hops from New to Won)
   add("pipeline", "CRM pipeline", (b) => {
@@ -86,7 +86,7 @@ export function createFloaters() {
     [[3, 0], [2, 1], [1, 2]].forEach(([n, col]) => { for (let i = 0; i < n; i++) { const c = new THREE.Mesh(cardG, ivory); c.position.set(-0.13 + col * 0.13, 0.08 - i * 0.065, 0.025); b.add(c); } });
     const lead = new THREE.Mesh(cardG, orange); lead.position.set(-0.13, -0.11, 0.03); b.add(lead);
     return { lead };
-  }, { d: [1.6, 2.05, -0.1], m: null });
+  }, { d: [1.68, 2.02, -0.1], m: null });
 
   // envelope with a letter sliding out: email automation
   add("mail", "Email automation", (b) => {
@@ -97,7 +97,7 @@ export function createFloaters() {
     letter.position.z = -0.005; b.add(letter);
     for (let i = 0; i < 3; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.16 - i * 0.03, 0.012, 0.002), ink); l.position.set(-0.03, 0.04 - i * 0.03, 0.004); letter.add(l); }
     return { letter, flap };
-  }, { d: [1.85, 1.15, 0.05], m: [0.72, 1.55, 0.25] });
+  }, { d: [1.66, 1.16, 0.05], m: [0.72, 1.55, 0.25] });
 
   // bar chart that grows: reports and growth
   add("chart", "Reports and growth", (b) => {
@@ -109,7 +109,7 @@ export function createFloaters() {
     const arrowS = new THREE.Shape(); arrowS.moveTo(0, 0.05); arrowS.lineTo(0.04, 0); arrowS.lineTo(-0.04, 0); arrowS.lineTo(0, 0.05);
     const arrow = new THREE.Mesh(ext(arrowS, 0.02, 0.004), orange); b.add(arrow);
     return { bars, arrow };
-  }, { d: [-1.95, 2.75, -0.2], m: null });
+  }, { d: [-0.25, 2.66, -0.2], m: null });
 
   // calendar page that flips: bookings and scheduling
   add("calendar", "Bookings", (b) => {
@@ -120,7 +120,7 @@ export function createFloaters() {
     for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { const d = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.003), r === 1 && c === 2 ? orange : ink); d.position.set(-0.075 + c * 0.05, -0.04 - r * 0.05, 0.003); page.add(d); }
     for (const x of [-0.07, 0.07]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.005, 8, 16), ink); ring.position.set(x, 0.15, 0.02); b.add(ring); }
     return { page };
-  }, { d: [2.05, 2.9, -0.25], m: null });
+  }, { d: null, m: null });
 
   // a chip with a pulsing core: the AI models underneath
   add("chip", "AI models", (b) => {
@@ -132,7 +132,7 @@ export function createFloaters() {
       pin.position.set(Math.cos(a) * 0.13 - Math.sin(a) * o, Math.sin(a) * 0.13 + Math.cos(a) * o, 0); pin.rotation.z = a + Math.PI / 2; b.add(pin);
     }
     return { core };
-  }, { d: [1.3, 0.55, 0.35], m: [-0.72, 0.95, 0.3] });
+  }, { d: null, m: [-0.72, 0.95, 0.3] });
 
   // the name shown on hover
   const tip = document.createElement("div"); tip.className = "float-tip"; tip.setAttribute("aria-hidden", "true"); document.body.append(tip);
@@ -168,7 +168,7 @@ export function createFloaters() {
         // drift a little away from the cursor's side, and lift toward the viewer on hover
         it.root.position.set(place[0] - px * 0.06, place[1] + bob - py * 0.04, place[2] + it.hover * 0.12);
         const pop = it.show * (1 + it.hover * 0.14 + Math.sin(it.kick * Math.PI) * 0.12);
-        it.root.scale.setScalar(Math.max(0.001, pop * (narrow ? 0.9 : 1.2)));
+        it.root.scale.setScalar(Math.max(0.001, pop * (narrow ? 0.9 : 0.82)));   // the hero camera is close to Kai
         // lean toward the cursor
         const sway = reduced ? 0 : Math.sin(t * 0.6 + it.phase) * 0.12;
         it.body.rotation.y += ((px * 0.5 + sway - 0.25 * Math.sign(place[0])) - it.body.rotation.y) * Math.min(1, dt * 3);
