@@ -1,5 +1,7 @@
-// The penthouse studio, a real 3D model built in Blender with its sunset light baked in (Cycles),
-// with the city panorama outside the windows. It reacts to the cursor:
+// The Kinetix AI studio: a bright, white, three-storey atrium built in Blender with its daylight baked in
+// (Cycles). Curved balconies, the logo wall, the video wall, glass pods, desk clusters, a tree under the
+// skylight. The sign and screens are sharp images on their own; the glass is drawn see-through. It reacts
+// to the cursor:
 //   - true parallax: the room is 3D, so moving the pointer moves the view through it
 //   - office chairs swivel when the pointer passes over them, and settle back
 //   - the globe pendants and the ring light swing when brushed, and sway with fast pointer moves
@@ -14,10 +16,13 @@ import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 const S = 2.0;                                  // world units per metre (Kai is about a metre tall to the waist)
 const ROOM_AT = new THREE.Vector3(0, -1.2, -2.5);   // where the model's origin goes: floor 1.7 m below the eye
 const SKY_ROT = Math.PI / 2;
+const DECALS = { sign: "d_sign.png", videowall: "d_video.jpg", alcovetv: "d_wave.jpg", board0: "d_board.jpg", board1: "d_board.jpg",
+  tablescreen: "d_table.jpg", screensA: "scr_code.jpg", screensB: "scr_dash.jpg" };
+const DECAL_TONE = { board0: "#e9e7e2", board1: "#e9e7e2" };   // whiteboards sit in room light, not glowing
 
 export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/", reduced = false }) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#d9cbb6");
+  scene.background = new THREE.Color("#e6e3dc");
 
   /* ---------- the photograph, shown until the 3D studio is ready ---------- */
   const ASPECT = 1344 / 756;
@@ -43,9 +48,24 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
   Promise.all([gltf.loadAsync(base + "studio/studio.gltf.json"), lightmap("static"), lightmap("plants"), lightmap("dyn")])
     .then(([g, ...maps]) => {
       const byGroup = { static: maps[0], plants: maps[1], dyn: maps[2] };
+      const decal = (name) => {
+        const f = DECALS[name]; if (!f) return null;
+        const t = texLoader.load(base + "studio/" + f); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8;
+        return t;
+      };
       g.scene.traverse((o) => {
         if (!o.isMesh) return;
-        const grp = o.userData.group || "static";
+        const grp = o.userData.group || o.parent?.userData?.group || "static";
+        if (grp === "glass") {                       // railings, office fronts, pod walls: see-through, faintly tinted
+          o.material = new THREE.MeshBasicMaterial({ color: "#dfeef0", transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
+          o.renderOrder = 1; return;
+        }
+        if (grp === "decal") {                       // the logo, the video wall, screens and boards: their own sharp image
+          const nm = (o.name in DECALS ? o.name : o.parent?.name) || o.name;
+          const alpha = nm === "sign";
+          o.material = new THREE.MeshBasicMaterial({ map: decal(nm), transparent: alpha, alphaTest: alpha ? 0.02 : 0, depthWrite: !alpha, color: DECAL_TONE[nm] || "#ffffff" });
+          return;
+        }
         const map = byGroup[grp] || o.material.map;
         const m = new THREE.MeshBasicMaterial({ map, color: new THREE.Color(1, 1, 1) });
         o.material = m;

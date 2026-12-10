@@ -73,9 +73,16 @@ html.has3d, .has3d body { background: transparent; }
 .intro:not(.live) .intro-ui, .intro.late .intro-ui { opacity: 0; pointer-events: none; }
 .intro:not(.live)::after { content: ""; position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px; border-radius: 50%; border: 2px solid rgba(243, 237, 226, .18); border-top-color: var(--orange); animation: introSpin .9s linear infinite; }   /* the studio is still loading */
 @keyframes introSpin { to { transform: rotate(360deg); } }
-.intro-ui { position: absolute; right: max(4vw, 16px); bottom: max(5vh, 24px); display: flex; gap: 8px; pointer-events: auto; }
+.intro-ui { position: absolute; right: max(4vw, 16px); top: max(3vh, 16px); display: flex; gap: 8px; pointer-events: auto; }
 .intro-btn { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid rgba(243, 237, 226, .4); background: rgba(14, 16, 20, .35); color: var(--ivory); font: 500 15px var(--sans); cursor: pointer; transition: background-color .2s var(--ease), color .2s var(--ease); }
 .intro-btn:hover { background: var(--ivory); color: var(--ink); }
+/* what Kai says, as a caption low in the frame */
+.intro-line { position: absolute; left: 50%; bottom: max(4vh, 20px); transform: translate(-50%, 8px); width: max-content; max-width: min(680px, 88vw); margin: 0; padding: 12px 18px; border-radius: 12px; background: rgba(14, 16, 20, .62); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: var(--ivory); font: 400 clamp(17px, 1.7vw, 21px)/1.4 var(--sans); text-align: center; opacity: 0; transition: opacity .35s var(--ease), transform .35s var(--ease); }
+.intro-line.on { opacity: 1; transform: translate(-50%, 0); }
+.intro-line .who { display: block; margin-bottom: 2px; color: var(--orange); font-size: 13px; font-weight: 500; }
+/* the view smears into the page (from the reel): a fast streak and blur across the cut */
+#stage.smear { animation: smear .62s var(--ease) both; }
+@keyframes smear { 0% { filter: none; transform: none; } 45% { filter: blur(16px) brightness(1.12); transform: scale(1.06, 1.12) translateY(-2%); } 100% { filter: none; transform: none; } }
 .intro-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(243, 237, 226, .12); }
 .intro-bar i { display: block; height: 100%; width: 0; background: var(--orange); }
 html.intro-on, html.intro-on body { overflow: hidden; }

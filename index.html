@@ -18,10 +18,12 @@
 <canvas id="stage" aria-hidden="true"></canvas>
 <div class="loader" id="loader" aria-hidden="true"><span></span></div>
 
-<!-- INTRO: lights on. The studio is dark at dawn; each pendant lamp that clicks on builds a piece of
-     the page, sunrise brings the headline, and Kai lifts his paw as the orb forms -->
+<!-- INTRO: the studio's lamps click on; Kai, whole, waves, introduces himself and Kinetix AI by the
+     sign and the video wall, walks up to his place; the view smears into the page, which builds itself -->
 <div class="intro" id="intro" role="dialog" aria-label="Intro">
+  <p class="intro-line" id="intro-line" aria-live="polite"><span class="who">Kai</span><span class="say" id="intro-say"></span></p>
   <div class="intro-ui">
+    <button class="intro-btn" id="intro-sound" type="button" aria-pressed="false">Sound on</button>
     <button class="intro-btn" id="intro-skip" type="button">Skip intro</button>
   </div>
   <div class="intro-bar" aria-hidden="true"><i id="intro-progress"></i></div>

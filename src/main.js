@@ -189,6 +189,7 @@ if (!reduced) {
     while (built < PIECES.length) buildNext();
     intro.classList.add("out");
     root.classList.remove("intro-on");
+    try { window.speechSynthesis && setTimeout(() => window.speechSynthesis.cancel(), 2500); } catch (e) {}
     if (lenis) lenis.start();
     try { sessionStorage.setItem("kai-intro", "1"); } catch (e) {}
     setTimeout(() => intro.remove(), 900);
@@ -200,20 +201,47 @@ if (!reduced) {
     root.classList.add("intro-on");
     if (lenis) lenis.stop();
     PIECES.forEach((el) => el.classList.add("bld", "hidden-bld"));
-    const bar = $("#intro-progress"), beats = stage.INTRO_BEATS;
+    const bar = $("#intro-progress"), beats = stage.INTRO_BEATS, lines = stage.INTRO_LINES, cut = stage.INTRO_CUT;
+    const lineEl = $("#intro-line"), sayEl = $("#intro-say"), soundBtn = $("#intro-sound"), canvas = $("#stage");
+    // his lines: captions always; spoken aloud too once the visitor turns the sound on (browsers only allow speech after a tap)
+    let sound = false, lineI = -1, smeared = false;
+    const synth = "speechSynthesis" in window ? window.speechSynthesis : null;
+    const voice = () => {
+      const vs = synth ? synth.getVoices().filter((v) => /^en/i.test(v.lang)) : [];
+      return vs.find((v) => /daniel|alex|aaron|arthur|google uk english male|male/i.test(v.name)) || vs[0] || null;
+    };
+    const speak = (text) => {
+      if (!sound || !synth) return;
+      synth.cancel(); const u = new SpeechSynthesisUtterance(text);
+      const v = voice(); if (v) u.voice = v; u.rate = 1.02; u.pitch = 0.85; synth.speak(u);
+    };
+    if (!synth) soundBtn.remove();
+    else soundBtn.addEventListener("click", () => {
+      sound = !sound; soundBtn.setAttribute("aria-pressed", String(sound)); soundBtn.textContent = sound ? "Sound off" : "Sound on";
+      if (!sound) synth.cancel(); else if (lineI >= 0 && lineEl.classList.contains("on")) speak(lines[lineI][2]);
+    });
     stage.intro((t, total) => {
       intro.classList.add("live");                                // Skip shows only once the intro is playing
       bar.style.width = (t / total) * 100 + "%";
-      intro.classList.toggle("late", t > beats[3]);                // the headline is in: Skip steps aside
+      intro.classList.toggle("late", t > cut);                     // the page is building: the buttons step aside
+      // captions
+      const i = lines.findIndex((l) => t >= l[0] && t < l[1]);
+      if (i !== lineI) {
+        if (i >= 0) { sayEl.textContent = lines[i][2]; lineEl.classList.add("on"); speak(lines[i][2]); }
+        else lineEl.classList.remove("on");
+        lineI = i;
+      }
+      // the smear across the cut into the page
+      if (!smeared && t >= cut - 0.28) { smeared = true; canvas.classList.add("smear"); setTimeout(() => canvas.classList.remove("smear"), 700); }
       while (!done && built < PIECES.length && t >= beats[built]) buildNext();
     }).then(finish);
     $("#intro-skip").addEventListener("click", () => stage.skipIntro());
     window.addEventListener("keydown", (e) => { if (e.key === "Escape") stage.skipIntro(); });
-    // never keep the hero waiting: if the studio isn't ready within 5 s, show the site straight away
+    // never keep the hero waiting: if the studio and Kai aren't ready within 7 s, show the site straight away
     // (finish() doesn't depend on the render loop, so the hero appears even if 3D stalls)
     if (!window.__introHold) {
-      setTimeout(() => { if (!stage.introReady && !done) { stage.skipIntro(); finish(); } }, 5000);
-      setTimeout(() => { if (!done) { stage.skipIntro(); finish(); } }, 16000);   // whatever happens, the hero is up by 16 s
+      setTimeout(() => { if (!stage.introReady && !done) { stage.skipIntro(); finish(); } }, 7000);
+      setTimeout(() => { if (!done) { stage.skipIntro(); finish(); } }, 26000);   // whatever happens, the hero is up by 26 s
     }   // (__introHold: test hook)
   }
 }
