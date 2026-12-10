@@ -84,9 +84,15 @@ if (!reduced && !mobile) {
 }
 
 /* ---------- scroll choreography ---------- */
+let lenis = null;
+const heroIn = () => {
+  if (reduced) return;
+  gsap.from(".hero-copy > *, .hero-side", { opacity: 0, y: 30, duration: 1.2, stagger: 0.12, delay: 0.2, ease: "power3.out" });
+  gsap.from(".top", { opacity: 0, y: -16, duration: 1, delay: 0.1, ease: "power3.out" });
+};
 if (!reduced) {
   gsap.registerPlugin(ScrollTrigger);
-  const lenis = new Lenis({ lerp: 0.09 });
+  lenis = new Lenis({ lerp: 0.09 });
   lenis.on("scroll", ScrollTrigger.update);
   gsap.ticker.add((t) => lenis.raf(t * 1000));
   gsap.ticker.lagSmoothing(0);
@@ -95,23 +101,25 @@ if (!reduced) {
     if (target) { e.preventDefault(); lenis.scrollTo(target, { duration: 1.4 }); }
   }));
 
-  gsap.from(".hero-copy > *, .hero-side", { opacity: 0, y: 30, duration: 1.2, stagger: 0.12, delay: 0.4, ease: "power3.out" });
-  gsap.to(".hero-copy, .hero-side, .hint", { opacity: 0, y: -40, ease: "none", scrollTrigger: { trigger: ".hero", start: "30% top", end: "80% top", scrub: true } });
+  // hero: the copy drifts up and away as you leave
+  gsap.to(".hero-copy, .hero-side, .hint", { opacity: 0, y: -50, ease: "none", scrollTrigger: { trigger: ".hero", start: "25% top", end: "75% top", scrub: true } });
 
-  // about: words light up as you read
+  // a reveal that plays as a block scrolls in, and rewinds if you scroll back above it
+  const reveal = (targets, vars, trigger, start = "top 82%") => gsap.from(targets, {
+    opacity: 0, y: 40, duration: 1, ease: "power3.out", ...vars,
+    scrollTrigger: { trigger: trigger || targets, start, toggleActions: "play none none reverse" },
+  });
+
+  // about: the paragraph rises in, then the words light up as you read
+  reveal(".about-text", { y: 60, duration: 1.2 }, ".about");
   const words = gsap.utils.toArray(".about-text .w");
   ScrollTrigger.create({
     trigger: ".about", start: "top 75%", end: "bottom 45%", scrub: true,
     onUpdate: (st) => { const n = Math.round(st.progress * words.length); words.forEach((w, i) => (w.style.opacity = i < n ? 1 : 0.2)); },
   });
 
-  // the 3D camera: hero shot -> Kai beside the skills -> contact shot
-  if (stage) {
-    ScrollTrigger.create({ trigger: ".about", start: "top bottom", end: "bottom top", scrub: true, onUpdate: (st) => (stage.state.p1 = st.progress) });
-    ScrollTrigger.create({ trigger: "#contact", start: "top bottom", end: "top 25%", scrub: true, refreshPriority: -1, onUpdate: (st) => (stage.state.p3 = st.progress), onEnter: () => setTimeout(() => stage.wave(), 500) });
-  }
-
-  // skills: pin, step through the five skills; Kai's orb shows each one
+  // skills: the heading slides in, then the section pins and steps through the five skills
+  reveal(".turn-head > *", { x: -40, y: 0, stagger: 0.12 }, "#skills", "top 75%");
   const steps = gsap.utils.toArray(".turn-steps li");
   const dots = gsap.utils.toArray(".turn-dots i");
   let current = 0;
@@ -130,7 +138,59 @@ if (!reduced) {
     onUpdate: (st) => { show(Math.min(steps.length - 1, Math.floor(st.progress * steps.length))); },
   });
 
-  gsap.from(".slot", { opacity: 0, y: 40, stagger: 0.12, duration: 1, ease: "power3.out", scrollTrigger: { trigger: ".more", start: "top 85%" } });
-  gsap.from(".shot", { opacity: 0, y: 60, rotationX: 12, stagger: 0.15, duration: 1.2, ease: "power3.out", scrollTrigger: { trigger: ".case", start: "top 75%" } });
+  // work: heading, case copy line by line, the list, the stack pills, then the screenshots float at different speeds
+  reveal("#work-title", { y: 50 }, "#work");
+  reveal(".case-copy > *", { stagger: 0.08 }, ".case");
+  reveal(".built li", { x: -24, y: 0, stagger: 0.08 }, ".built", "top 85%");
+  reveal(".stack li", { y: 0, scale: 0.8, stagger: 0.05, duration: 0.6, ease: "back.out(2)" }, ".stack", "top 90%");
+  reveal(".shot", { y: 80, rotationX: 14, transformPerspective: 900, stagger: 0.15, duration: 1.2 }, ".case-shots", "top 80%");
+  gsap.utils.toArray(".shot").forEach((el, i) => gsap.to(el, { yPercent: -10 - i * 12, ease: "none", scrollTrigger: { trigger: ".case", start: "top bottom", end: "bottom top", scrub: true } }));
+  reveal(".slot", { y: 60, stagger: 0.14 }, ".more", "top 85%");
+
+  // contact: the big line rises, then the button and links
+  reveal(".contact h2", { y: 70, duration: 1.2 }, "#contact", "top 70%");
+  reveal(".contact-sub, .contact-addr", { stagger: 0.1 }, "#contact", "top 62%");
+  reveal("#mail-btn", { y: 0, scale: 0.85, duration: 0.8, ease: "back.out(2)" }, "#contact", "top 60%");
+  reveal(".links li", { y: 20, stagger: 0.08 }, "#contact", "top 58%");
+  if (stage) ScrollTrigger.create({ trigger: "#contact", start: "top 40%", onEnter: () => stage.wave() });
+  reveal(".foot > *", { y: 20, stagger: 0.1, duration: 0.8 }, ".foot", "top 98%");
   window.addEventListener("load", () => ScrollTrigger.refresh());
+}
+
+/* ---------- intro film: plays once per visit, then fades into the live hero ---------- */
+{
+  const intro = $("#intro"), video = $("#intro-video");
+  let done = false;
+  const finish = () => {
+    if (done) return; done = true;
+    intro.classList.add("out");
+    root.classList.remove("intro-on");
+    if (lenis) lenis.start();
+    try { sessionStorage.setItem("kai-intro", "1"); } catch (e) {}
+    setTimeout(() => { video.pause(); intro.remove(); }, 1200);
+    heroIn();
+  };
+  let seen = false;
+  try { seen = sessionStorage.getItem("kai-intro") === "1"; } catch (e) {}
+  if (reduced || seen || !intro) { intro && intro.remove(); heroIn(); }
+  else {
+    root.classList.add("intro-on");
+    if (lenis) lenis.stop();
+    const bar = $("#intro-progress");
+    video.addEventListener("timeupdate", () => { if (video.duration) bar.style.width = (video.currentTime / video.duration) * 100 + "%"; });
+    // fade into the site just before the film ends, so its last frame melts into the live lion
+    video.addEventListener("timeupdate", () => { if (video.duration && video.currentTime > video.duration - 0.9) finish(); });
+    video.addEventListener("ended", finish);
+    video.addEventListener("error", finish, true);
+    $("#intro-skip").addEventListener("click", finish);
+    $("#intro-sound").addEventListener("click", (e) => {
+      video.muted = !video.muted;
+      e.currentTarget.textContent = video.muted ? "Sound on" : "Sound off";
+      e.currentTarget.setAttribute("aria-pressed", String(!video.muted));
+    });
+    window.addEventListener("keydown", (e) => { if (e.key === "Escape") finish(); });
+    const p = video.play();
+    if (p && p.catch) p.catch(() => finish());               // autoplay refused (e.g. low-power mode): go straight to the site
+    setTimeout(() => { if (video.currentTime === 0) finish(); }, 5000);   // never get stuck on a film that won't start
+  }
 }

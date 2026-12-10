@@ -1,13 +1,31 @@
-// The persistent 3D stage behind the page: a blurred, sunlit AI studio with Kai in focus in
-// front of it. In the hero the room is fully visible; further down an ivory veil leaves a
-// faint trace of it. Kai shows in the hero, the skills and the contact, and the camera
-// moves between those shots as you scroll.
+// The persistent 3D stage behind the page: the penthouse studio, with Kai the lion standing in
+// it. As you scroll, the camera and the lion move through the room: centre stage in the hero,
+// off to one side for each section after it. The room is sharp in the hero; further down it
+// softens behind a light ivory veil, still recognisable but out of focus.
 import * as THREE from "three";
-import { createRobot } from "./robot.js";
-import { createStudio } from "./studio.js";
+import { createLion } from "./lion.js";
+import { createRoom } from "./room.js";
 
 const IVORY = "#f3ede2";
-const VEIL = 0.85;   // later sections keep about 15% of the room
+
+// Where things are for each section: camera, look-at point, the lion's place in the room (x, y, z),
+// its turn (ry), how veiled and blurred the room is, and which part of the photo is centred.
+// Phones (narrow) get their own framing.
+const SHOTS = {
+  hero:    { cam: [0, 1.62, 7.4], look: [0, 1.55, 0], lion: [0, 0, 0], ry: 0, veil: 0, blur: 0.12, fx: 0.5 },
+  about:   { cam: [-0.3, 1.75, 7.8], look: [-0.5, 1.5, -1], lion: [-2.55, 0, -1.4], ry: 0.3, veil: 0.5, blur: 1.4, fx: 0.42 },
+  skills:  { cam: [0, 1.65, 7.4], look: [0, 1.55, 0], lion: [-1.75, 0, -0.2], ry: 0.3, veil: 0.42, blur: 1.1, fx: 0.55 },
+  work:    { cam: [0, 1.9, 8.4], look: [0, 1.4, -2], lion: [8.3, 0, -10], ry: -0.3, veil: 0.55, blur: 1.6, fx: 0.62 },
+  contact: { cam: [0.3, 1.65, 7.4], look: [0.2, 1.55, 0], lion: [-1.7, 0, 0.2], ry: 0.3, veil: 0.4, blur: 1.0, fx: 0.4 },
+};
+const SHOTS_M = {
+  hero:    { cam: [0, 1.75, 9.6], look: [0, 1.72, 0], lion: [0, 0, 0], ry: 0, veil: 0, blur: 0.12, fx: 0.48 },
+  about:   { cam: [0, 1.8, 9.6], look: [0, 1.7, -1], lion: [0.55, 0, -7], ry: -0.25, veil: 0.5, blur: 1.4, fx: 0.4 },
+  skills:  { cam: [0, 1.8, 9.6], look: [0, 1.4, 0], lion: [0, 0, -1.2], ry: 0.15, veil: 0.42, blur: 1.1, fx: 0.55 },
+  work:    { cam: [0, 1.9, 9.8], look: [0, 1.6, -2], lion: [-0.45, 0, -9], ry: 0.2, veil: 0.55, blur: 1.6, fx: 0.62 },
+  contact: { cam: [0, 1.8, 9.6], look: [0, 0.55, 0], lion: [0, 0, -3], ry: 0, veil: 0.4, blur: 1.0, fx: 0.45 },
+};
+const KEYS = ["hero", "about", "skills", "work", "contact"];
 
 export function initStage(canvas, { reduced, mobile }) {
   let renderer;
@@ -18,13 +36,12 @@ export function initStage(canvas, { reduced, mobile }) {
   if (!gl || !renderer.capabilities.isWebGL2) return null;
   const DPR = Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2);
   renderer.setPixelRatio(DPR);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
-  const studio = createStudio(renderer, { mobile, ivory: IVORY });
-  const scene = new THREE.Scene();          // the sharp layer: Kai and the orb
-  const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 80);
-  const kai = createRobot(); scene.add(kai);
-  const K = kai.userData;
+  const room = createRoom(renderer, { mobile, ivory: IVORY });
+  const scene = new THREE.Scene();          // the sharp layer: the lion and the orb
+  const camera = new THREE.PerspectiveCamera(mobile ? 36 : 34, 1, 0.1, 80);
+  const lion = createLion(); scene.add(lion);
+  const K = lion.userData;
 
   /* ---------- pointer ---------- */
   const pointer = { x: 0, y: 0, has: false, last: 0 };
@@ -42,87 +59,89 @@ export function initStage(canvas, { reduced, mobile }) {
   });
 
   /* ---------- scroll-driven shots ---------- */
-  // camera position, look-at point, and Kai's x offset; phones get their own framing
-  const SHOTS = {
-    hero:    { cam: [0, 2.45, 6.7], look: [0, 2.35, 0], kx: -0.28, fov: 32 },
-    heroM:   { cam: [0, 1.3, 10.4], look: [0, 1.05, 0], kx: 0, fov: 38 },
-    skills:  { cam: [0.5, 2.6, 7.0], look: [0.3, 2.5, 0], kx: -1.55, fov: 32 },
-    skillsM: { cam: [0, 1.05, 14], look: [0, 0.9, 0], kx: 0, fov: 38 },
-    contact: { cam: [0.5, 2.6, 7.0], look: [0.3, 2.5, 0], kx: -1.55, fov: 32 },
-    contactM:{ cam: [0, 1.0, 11], look: [0, 0.6, 0], kx: 0, fov: 38 },
-  };
-  const state = { p1: 0, p3: 0, turn: 0, step: -1, visible: true };
-  const lerpArr = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-  const ease = (t) => t * t * (3 - 2 * t);
+  const state = { step: -1 };
   const clamp01 = (x) => Math.min(1, Math.max(0, x));
-  const cur = { cam: new THREE.Vector3(...SHOTS.hero.cam), look: new THREE.Vector3(...SHOTS.hero.look), kx: 0, fov: 32 };
-
+  const els = {
+    hero: document.querySelector("#hero"), about: document.querySelector(".about"), skills: document.querySelector("#skills"),
+    work: document.querySelector("#work"), contact: document.querySelector("#contact"),
+  };
   // how much of the viewport a section covers (0..1)
-  const sections = { hero: document.querySelector("#hero"), skills: document.querySelector("#skills"), contact: document.querySelector("#contact") };
   const cover = (el) => { if (!el) return 0; const r = el.getBoundingClientRect(); return clamp01((Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) / innerHeight); };
+  // the shot is a blend of the sections on screen, weighted by how much of the screen each one fills
+  const blend = (set) => {
+    const w = KEYS.map((k) => { const c = cover(els[k]); return c * c * (3 - 2 * c); });
+    let sum = w.reduce((a, b) => a + b, 0);
+    if (sum < 1e-4) { w[w.length - 1] = 1; sum = 1; }        // past the contact (the footer): keep the last shot
+    const out = { cam: [0, 0, 0], look: [0, 0, 0], lion: [0, 0, 0], ry: 0, veil: 0, blur: 0, fx: 0 };
+    KEYS.forEach((k, i) => {
+      const s = set[k], f = w[i] / sum;
+      for (const p of ["cam", "look", "lion"]) for (let j = 0; j < 3; j++) out[p][j] += s[p][j] * f;
+      for (const p of ["ry", "veil", "blur", "fx"]) out[p] += s[p] * f;
+    });
+    out.hero = cover(els.hero); out.skills = cover(els.skills);
+    return out;
+  };
+  const cur = { cam: new THREE.Vector3(...SHOTS.hero.cam), look: new THREE.Vector3(...SHOTS.hero.look), lion: new THREE.Vector3(), ry: 0, veil: 0, blur: 0.12, fx: 0.5 };
+  let first = true;
 
   const resize = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-    studio.resize(w * DPR, h * DPR);
+    room.resize(w * DPR, h * DPR);
   };
   new ResizeObserver(resize).observe(canvas); resize();
 
   /* ---------- loop ---------- */
   const clock = new THREE.Clock();
-  const v3 = new THREE.Vector3(), proj = new THREE.Vector3();
-  let kaiShow = 1, veil = 0;
+  const v3 = new THREE.Vector3(), proj = new THREE.Vector3(), prevLion = new THREE.Vector3();
   const frame = () => {
-    // fades use real time (so slow devices aren't left half-faded); motion uses a capped step
+    // fades use real time (so slow devices aren't left half-way); motion uses a capped step
     const rawDt = Math.min(clock.getDelta(), 0.5), dt = Math.min(rawDt, 0.05), t = clock.elapsedTime;
     const narrow = canvas.clientWidth < 760;
-    const H = narrow ? SHOTS.heroM : SHOTS.hero, S = narrow ? SHOTS.skillsM : SHOTS.skills, C = narrow ? SHOTS.contactM : SHOTS.contact;
-    const a = ease(state.p1), c = ease(state.p3);
-    const pick = (k) => {
-      const g = (s) => (k === "kx" || k === "fov" ? [s[k]] : s[k]);
-      return lerpArr(lerpArr(g(H), g(S), a), g(C), c);
-    };
-    const k = 1 - Math.exp(-6 * dt);
-    cur.cam.lerp(v3.set(...pick("cam")), k); cur.look.lerp(proj.set(...pick("look")), k);
-    cur.kx += (pick("kx")[0] - cur.kx) * k; cur.fov += (pick("fov")[0] - cur.fov) * k;
-    const px = pointer.has && !reduced ? pointer.x : 0, py = pointer.has && !reduced ? pointer.y : 0;
-    camera.position.set(cur.cam.x + px * 0.45, cur.cam.y + py * 0.22, cur.cam.z);
-    camera.fov = cur.fov; camera.updateProjectionMatrix(); camera.lookAt(cur.look);
+    const S = blend(narrow ? SHOTS_M : SHOTS);
+    const k = first ? 1 : 1 - Math.exp(-4.5 * rawDt);
+    first = false;
+    cur.cam.lerp(v3.set(...S.cam), k); cur.look.lerp(proj.set(...S.look), k);
+    prevLion.copy(cur.lion); cur.lion.lerp(v3.set(...S.lion), k);
+    for (const p of ["ry", "veil", "blur", "fx"]) cur[p] += (S[p] - cur[p]) * k;
 
-    // Kai shows where a see-through section fills the screen; the room is veiled past the hero
-    const hero = cover(sections.hero), skills = cover(sections.skills), contact = cover(sections.contact);
-    const want = clamp01((reduced ? hero : Math.max(hero, skills, contact)) * 2.4 - 1.0);
-    kaiShow += (want - kaiShow) * (1 - Math.exp(-10 * rawDt));
-    veil += (VEIL * (1 - clamp01(hero * 1.5 - 0.3)) - veil) * (1 - Math.exp(-10 * rawDt));
-    kai.position.x = cur.kx;
-    K.setMode(kaiShow);
-    const inSkills = a > 0.6 && c < 0.4;
+    const px = pointer.has && !reduced ? pointer.x : 0, py = pointer.has && !reduced ? pointer.y : 0;
+    camera.position.set(cur.cam.x + px * 0.35, cur.cam.y + py * 0.16, cur.cam.z);
+    camera.lookAt(cur.look);
+
+    // the lion walks to its place; the step bob follows how fast it is moving
+    lion.position.copy(cur.lion);
+    lion.rotation.y = cur.ry;
+    const speed = prevLion.distanceTo(cur.lion) / Math.max(rawDt, 1e-3);
+    K.setWalk(Math.min(1, speed * 0.6));
+    const inSkills = S.skills > 0.6;
     K.setSkill(inSkills && state.step >= 0 ? state.step : 4);
 
-    // where Kai looks: the cursor, or (idle) around the room, or at the skill text
+    // where the lion looks: the cursor; when idle, around the room, or at the skill text
     let lx = 0, ly = 0;
     const idle = !pointer.has || performance.now() - pointer.last > 3500;
-    if (idle && inSkills) { lx = narrow ? 0 : 0.6; ly = narrow ? -0.6 : 0.05; }
+    if (idle && inSkills) { lx = narrow ? 0 : 0.7; ly = narrow ? -0.6 : 0; }
     else if (idle && !reduced) { lx = Math.sin(t * 0.5) * 0.5; ly = Math.sin(t * 0.37) * 0.25; }
     else if (pointer.has) {
       K.head.getWorldPosition(proj); proj.project(camera);
-      lx = THREE.MathUtils.clamp((pointer.x - proj.x) * 1.4, -1, 1); ly = THREE.MathUtils.clamp((pointer.y - proj.y) * 1.6, -1, 1);
+      lx = THREE.MathUtils.clamp((pointer.x - proj.x) * 1.3, -1, 1); ly = THREE.MathUtils.clamp((pointer.y - proj.y) * 1.5, -1, 1);
     }
     K.look(lx, ly);
     K.update(dt, reduced, rawDt);
 
-    if (pointer.has && kaiShow > 0.5) {
+    if (pointer.has) {
       ndc.set(pointer.x, pointer.y); ray.setFromCamera(ndc, camera);
       const h = K.hit(ray);
       if (h !== hoverKai) { hoverKai = h; K.setHappy(h); document.body.classList.toggle("kai-hover", h); }
-    } else if (hoverKai) { hoverKai = false; K.setHappy(false); document.body.classList.remove("kai-hover"); }
+    }
 
-    studio.update(t, dt, reduced);
+    room.update(t, dt, reduced);
     renderer.autoClear = true;
-    studio.render(camera, veil);
+    room.render(camera, cur.veil, cur.blur, cur.fx);
     renderer.autoClear = false; renderer.clearDepth();
     renderer.render(scene, camera);
     renderer.autoClear = true;
+    document.body.classList.toggle("on-photo", S.hero > 0.55);
   };
   let raf = 0;
   const loop = () => { frame(); raf = requestAnimationFrame(loop); };
