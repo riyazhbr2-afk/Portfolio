@@ -19,7 +19,7 @@ const SITE = {
 const SKILLS = [
   { t: "AI agents", d: "Assistants like Kai that answer enquiries, qualify leads and hand the good ones to a person, at any hour." },
   { t: "Workflow automation", d: "Repetitive tasks mapped, then replaced with triggered flows across the tools a team already uses." },
-  { t: "Full-stack products", d: "Next.js apps with real databases, logins, dashboards and imports. Built to be used every day, not demoed once." },
+  { t: "Full-stack products", d: "Next.js apps with databases, logins, dashboards and imports. Built to be used every day, not demoed once." },
   { t: "3D on the web", d: "Interactive Three.js scenes, like this one, that react to the cursor and still run smoothly on a phone." },
   { t: "Growth systems", d: "Lead capture, CRM and reporting joined up, so every enquiry is tracked from first touch to won deal." },
 ];
