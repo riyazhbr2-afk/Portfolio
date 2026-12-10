@@ -141,11 +141,22 @@ if (!reduced) {
   // work: heading, case copy line by line, the list, the stack pills, then the screenshots float at different speeds
   reveal("#work-title", { y: 50 }, "#work");
   reveal(".case-copy > *", { stagger: 0.08 }, ".case");
-  reveal(".built li", { x: -24, y: 0, stagger: 0.08 }, ".built", "top 85%");
+  reveal(".case .built li", { x: -24, y: 0, stagger: 0.08 }, ".case .built", "top 85%");
   reveal(".stack li", { y: 0, scale: 0.8, stagger: 0.05, duration: 0.6, ease: "back.out(2)" }, ".stack", "top 90%");
   reveal(".shot", { y: 80, rotationX: 14, transformPerspective: 900, stagger: 0.15, duration: 1.2 }, ".case-shots", "top 80%");
   gsap.utils.toArray(".shot").forEach((el, i) => gsap.to(el, { yPercent: -10 - i * 12, ease: "none", scrollTrigger: { trigger: ".case", start: "top bottom", end: "bottom top", scrub: true } }));
-  reveal(".slot", { y: 60, stagger: 0.14 }, ".more", "top 85%");
+  // the hospital projects: the screen tips up out of the page, the phone and stills follow, then the copy
+  gsap.utils.toArray(".proj").forEach((p) => {
+    const flip = p.classList.contains("flip") ? -1 : 1;
+    // the screen holds a video: browsers draw video on its own layer, so it is revealed with a wipe, never moved
+    reveal(p.querySelector(".screen"), { y: 0, clipPath: "inset(0% 0% 100% 0% round 16px)", duration: 1.3, ease: "power3.inOut" }, p, "top 78%");
+    if (p.querySelector(".phone")) reveal(p.querySelector(".phone"), { y: 120, x: 40, rotation: 6, duration: 1.1, delay: 0.25, force3D: false }, p, "top 78%");
+    reveal(p.querySelectorAll(".thumbs img"), { y: 60, stagger: 0.12, delay: 0.2, force3D: false }, p, "top 70%");
+    reveal(p.querySelectorAll(".proj-copy > *:not(ul)"), { stagger: 0.08 }, p, "top 75%");
+    reveal(p.querySelectorAll(".built li"), { x: -24, y: 0, stagger: 0.08 }, p.querySelector(".built"), "top 88%");
+    const ph = p.querySelector(".phone");
+    if (ph) gsap.to(ph, { y: -70, ease: "none", force3D: false, scrollTrigger: { trigger: p, start: "top bottom", end: "bottom top", scrub: true } });
+  });
 
   // contact: the big line rises, then the button and links
   reveal(".contact h2", { y: 70, duration: 1.2 }, "#contact", "top 70%");
@@ -192,5 +203,19 @@ if (!reduced) {
     const p = video.play();
     if (p && p.catch) p.catch(() => finish());               // autoplay refused (e.g. low-power mode): go straight to the site
     setTimeout(() => { if (video.currentTime === 0) finish(); }, 5000);   // never get stuck on a film that won't start
+  }
+}
+
+/* ---------- project walkthrough clips: play only while on screen ---------- */
+{
+  const clips = document.querySelectorAll("video.loop");
+  if (reduced) clips.forEach((v) => { v.controls = true; });          // no autoplay: the poster shows, and play is one tap away
+  else {
+    const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+      const v = e.target;
+      if (e.isIntersecting) { if (v.preload === "none") v.preload = "auto"; v.play().catch(() => {}); }
+      else v.pause();
+    }), { threshold: 0.35 });
+    clips.forEach((v) => io.observe(v));
   }
 }
