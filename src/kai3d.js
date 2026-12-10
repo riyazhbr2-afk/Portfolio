@@ -195,6 +195,8 @@ export function createKai(base = "img/") {
     { near: [0.85, 0.15, 0.05, 0.3], far: [1.6, 0.3, 0.3, 0.7] },     // explaining with the other hand
     { near: [1.15, 0.25, 0.12, 0.5], far: [1.05, 0.2, 0.1, 0.4] },    // relaxed, between points
   ];
+// intro: his left paw lifted, palm up, to present the orb as it forms
+const RAISE = new THREE.Vector4(1.65, 0.75, 0.4, 0.8);
   const ORDER = [0, 1, 4, 2, 3, 1, 0, 4, 2];
   const armL = new THREE.Vector4(), armR = new THREE.Vector4(), tgtL = new THREE.Vector4(), tgtR = new THREE.Vector4();
   const ss = (a, b, x) => { const u = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
@@ -205,7 +207,7 @@ export function createKai(base = "img/") {
   const torso = new THREE.Box3(new THREE.Vector3(-0.38, -0.4, -0.27), new THREE.Vector3(0.38, 0.5, 0.15));
 
   /* ---------- behaviour ---------- */
-  const st = { by: 0, yaw: 0, pitch: 0, happy: 0, hop: 0, t: 0, walk: 0, skill: 4, target: null, morph: 0, morphT: 0, pose: 4, poseI: 0, poseLeft: 0, side: 1, talk: 0 };
+  const st = { by: 0, yaw: 0, pitch: 0, happy: 0, hop: 0, t: 0, walk: 0, skill: 4, target: null, morph: 0, morphT: 0, pose: 4, poseI: 0, poseLeft: 0, side: 1, talk: 0, birth: 1, raise: 0 };
   const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
   kai.userData = {
     head, ready, cutHeight: 0,
@@ -216,6 +218,8 @@ export function createKai(base = "img/") {
     look(x, y) { st.tx = x; st.ty = y; },
     setHappy(v) { st.happyT = v; },
     wave() { st.hop = 1; },
+    // intro: 0 = no orb yet, 1 = the orb is fully formed; raise: 0..1 lifts his left paw to present it
+    setBirth(b, raise = 0) { st.birth = b; st.raise = raise; },
     setMode(o) {
       if (!mat) return;
       const t = o < 0.999; if (mat.transparent !== t) { mat.transparent = t; mat.needsUpdate = true; }
@@ -280,6 +284,7 @@ export function createKai(base = "img/") {
         far.x += beat(2.1) * 0.06; far.y += beat(0.7) * 0.03;
       }
       tgtL.multiplyScalar(g); tgtR.multiplyScalar(g);
+      if (st.raise > 0) tgtL.lerp(RAISE, st.raise);        // intro: he lifts his paw and the orb forms over it
       const k = reduced ? 1e3 : 3.2;
       armL.lerp(tgtL, 1 - Math.exp(-k * realDt)); armR.lerp(tgtR, 1 - Math.exp(-k * realDt));
       uni.kArmL.value.copy(armL); uni.kArmR.value.copy(armR);
@@ -297,17 +302,18 @@ export function createKai(base = "img/") {
         rest.x = SPINE[0] * S + dx * c + dz * n; rest.z = SPINE[2] * S - dx * n + dz * c; }
       const fly = ss(0, 0.5, m);                           // flies to his hand with a little arc...
       orb.position.lerpVectors(rest, hand, fly); orb.position.y += Math.sin(fly * Math.PI) * 0.18;
-      const gone = ss(0.35, 0.6, m);                       // ...and goes out in his palm
+      const gone = 1 - (1 - ss(0.35, 0.6, m)) * st.birth;   // ...and goes out in his palm (or is not born yet)
       orb.visible = gone < 0.999;
-      globe.scale.setScalar(THREE.MathUtils.lerp(0.85, 0.3, fly) * (1 - gone));
-      const globeOp = 1 - ss(0.25, 0.55, m);
+      globe.scale.setScalar(THREE.MathUtils.lerp(0.85, 0.3, fly) * (1 - gone) * (0.4 + 0.6 * ss(0, 0.8, st.birth)));
+      const globeOp = (1 - ss(0.25, 0.55, m)) * ss(0.25, 0.9, st.birth);
       for (const mt of lineMats) mt.opacity = (mt.isPointsMaterial ? 1 : 0.9) * globeOp;
       globe.visible = globeOp > 0.01;
-      core.visible = m > 0.2 && gone < 1; core.scale.setScalar(ss(0.2, 0.4, m) * (1 - gone));
+      const spark = st.birth < 1 ? Math.sin(ss(0, 0.7, st.birth) * Math.PI) : 0;   // a bright spark as the orb is born
+      core.visible = (m > 0.2 || spark > 0.01) && gone < 1; core.scale.setScalar(Math.max(ss(0.2, 0.4, m), spark * 1.4) * (1 - gone));
       if (!reduced) { const spin = 0.5 + st.happy * 1.5 + fly * 6; shell.rotation.y += dt * spin; nodes.rotation.y = shell.rotation.y; shell.rotation.x = Math.sin(t * 0.4) * 0.3; nodes.rotation.x = shell.rotation.x; }
       // the glow: breathes, flares on hover and clicks, and dies away in his hand
       { const pulse = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(t * 2.4);
-        const lift = 0.75 + 0.25 * pulse + st.happy * 0.35 + (st.hop > 0 ? 0.4 * st.hop : 0);
+        const lift = 0.75 + 0.25 * pulse + st.happy * 0.35 + (st.hop > 0 ? 0.4 * st.hop : 0) + spark * 0.8;
         const gl = THREE.MathUtils.lerp(1, 0.32, fly) * (1 - gone);
         haloIn.material.opacity = 0.9 * lift; halo.material.opacity = lift; wide.material.opacity = 0.75 * lift * (1 - 0.5 * m);
         haloIn.scale.setScalar(R0 * 1.6 * gl);

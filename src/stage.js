@@ -44,6 +44,7 @@ export function initStage(canvas, { reduced, mobile }) {
   const camera = new THREE.PerspectiveCamera(mobile ? 36 : 34, 1, 0.1, 80);
   if (location.search.includes("debug")) window.__studio = {
     probe: () => room.probe(camera),
+    lamps: () => room.lamps().map((l) => [l.name, l.p.toArray().map((x) => +x.toFixed(2))]), bounds: () => room.bounds(),
     introAt: (t) => { if (intro) { intro.run = false; intro.t = t; } },   // pin the intro at t seconds
     introState: () => intro && { t: intro.t, run: intro.run, ready: !!intro.ready },
     // what the pointer at (x, y) will be over once the eased camera has settled there
@@ -97,16 +98,25 @@ export function initStage(canvas, { reduced, mobile }) {
   const cur = { cam: new THREE.Vector3(...SHOTS.hero.cam), look: new THREE.Vector3(...SHOTS.hero.look), lion: new THREE.Vector3(), ry: 0, veil: 0, blur: 0.12, fx: 0.5, sink: 0, size: 1.22 };
   let first = true;
 
-  /* ---------- intro: the studio is dark, only the orb glows, seen close up; its light spreads
-     through the room while the camera glides back to the hero shot ---------- */
-  const INTRO = 6.4;                    // seconds
+  /* ---------- intro: lights on. The studio is dark at dawn, seen wide. The pendant lamps click on one
+     by one, the sun comes up through the windows while the camera glides in to Kai, and he lifts his
+     paw as the orb forms over it. main.js builds a piece of the page on each beat (INTRO_BEATS). ---------- */
+  const INTRO = 7.6;                    // seconds
+  const LAMP_AT = [0.9, 1.6, 2.3];      // each pendant clicks on (left to right on screen)
+  const SUN = [2.8, 5.4];               // sunrise
+  const ORB = [4.9, 6.1];               // he lifts his paw and the orb forms
+  const lampK = (t) => t < 0 ? 0 : t < 0.07 ? 1 : t < 0.13 ? 0.3 : t < 0.19 ? 0.9 : t < 0.24 ? 0.55 : Math.min(1, 0.55 + (t - 0.24) * 3);   // a click and a flicker
+  let lampsW = null;                    // the lamps in world space, left to right as seen from the wide shot
+  const wideCam = new THREE.Vector3(), wideLook = new THREE.Vector3();
   let intro = null;                     // { t, run, onTime, done }
   const ss = (a, b, x) => { const u = clamp01((x - a) / (b - a)); return u * u * (3 - 2 * u); };
-  const orbP = new THREE.Vector3(), camA = new THREE.Vector3(), camB = new THREE.Vector3(), lookB = new THREE.Vector3();
+  const orbP = new THREE.Vector3(), camB = new THREE.Vector3(), lookB = new THREE.Vector3();
+  // the intro starts once the studio has loaded; Kai isn't seen until sunrise, so he may still be loading
+  let kaiLoaded = false; K.ready.then(() => { kaiLoaded = true; });
   const readyAll = () => new Promise((res) => {
     const t0 = performance.now();
     const tick = () => (room.ready || performance.now() - t0 > 9000 ? res() : setTimeout(tick, 100));
-    Promise.race([K.ready, new Promise((r) => setTimeout(r, 9000))]).then(tick);
+    tick();
   });
 
   const resize = () => {
@@ -197,27 +207,42 @@ export function initStage(canvas, { reduced, mobile }) {
 
     let light = 1;
     if (intro) {
-      if (intro.run) intro.t = Math.min(INTRO, intro.t + rawDt);
+      if (intro.run) {
+        // just before sunrise, wait (up to 3 s) for Kai if he hasn't loaded yet
+        const wait = !kaiLoaded && intro.t >= SUN[0] - 0.1 && intro.t < INTRO && (intro.held = (intro.held || 0) + rawDt) < 3;
+        if (!wait) intro.t = Math.min(INTRO, intro.t + rawDt);
+      }
       const t = intro.t;
-      light = ss(1.4, 4.2, t);
-      // the camera: close on the orb, then back and around to the hero shot
-      const m = ss(1.1, 5.0, t);
-      lion.updateMatrixWorld(true); K.orbWorld(orbP);
-      camA.set(orbP.x - 0.25, orbP.y + 0.08, orbP.z + 1.15);
+      const sun = ss(SUN[0], SUN[1], t);
+      light = 0.06 + 0.94 * sun;
+      // the camera: wide from the back of the room, then a slow glide in to the hero shot
+      const m = ss(1.2, 6.2, t);
+      if (narrow) { wideCam.set(1.8, 3.1, 9.8); wideLook.set(-2.4, 4.7, -8); } else { wideCam.set(0.8, 3.0, 9.6); wideLook.set(-1.5, 4.6, -8); }
       camB.copy(camera.position);
-      camera.position.lerpVectors(camA, camB, m);
-      camera.position.x += Math.sin(m * Math.PI) * 0.9;            // a gentle arc around him
-      camera.position.y += Math.sin(m * Math.PI) * 0.25;
-      lookB.lerpVectors(orbP, cur.look, ss(0.15, 1, m));
+      camera.position.lerpVectors(wideCam, camB, m);
+      camera.position.x += Math.sin(m * Math.PI) * 0.6;            // a gentle arc as it comes in
+      lookB.lerpVectors(wideLook, cur.look, ss(0, 1, m));
       camera.lookAt(lookB);
       camera.updateMatrixWorld();
-      // the pool of light spreads from the orb across the room
-      proj.copy(orbP).project(camera);
-      room.setDim(light, (proj.x + 1) / 2, (proj.y + 1) / 2, 0.18 + ss(0.9, 4.0, t) * 1.6);
-      K.setLight(0.08 + 0.92 * light);
-      scene.environmentIntensity = 0.45 * (0.1 + 0.9 * light);
+      // the lamps: each one's pool of light on screen
+      if (!lampsW || !lampsW.length) lampsW = room.lamps().filter((l) => /^globe/.test(l.name)).map((l) => l.p)
+        .sort((a, b) => proj.copy(a).project(camera).x - v3.copy(b).project(camera).x);
+      let lampSum = 0;
+      room.setLamps(lampsW.slice(0, 3).map((p, i) => {
+        const s = lampK(t - LAMP_AT[i]); lampSum += s;
+        proj.copy(p).project(camera);
+        return [(proj.x + 1) / 2, (proj.y + 1) / 2, 0.24 * (1 - 0.4 * m), s];
+      }));
+      // the orb is born over his lifted paw, with its own warm spill
+      const birth = ss(ORB[0] + 0.25, ORB[1], t);
+      K.setBirth(birth, ss(ORB[0] - 0.3, ORB[0] + 0.3, t) * (1 - ss(ORB[1] + 0.6, INTRO, t)));
+      lion.updateMatrixWorld(true); K.orbWorld(orbP); proj.copy(orbP).project(camera);
+      room.setDim(light, (proj.x + 1) / 2, (proj.y + 1) / 2, 0.22 * birth);
+      const kl = Math.min(1, 0.1 + lampSum * 0.1 + 0.9 * sun);
+      K.setLight(kl);
+      scene.environmentIntensity = 0.45 * kl;
       if (intro.onTime) intro.onTime(t, INTRO);
-      if (t >= INTRO) { const d = intro.done; intro = null; room.setDim(1); K.setLight(1); scene.environmentIntensity = 0.45; d && d(); }
+      if (t >= INTRO) { const d = intro.done; intro = null; room.setDim(1); room.setLamps([]); K.setLight(1); K.setBirth(1, 0); scene.environmentIntensity = 0.45; d && d(); }
     }
 
     if (pointer.has) {
@@ -265,6 +290,8 @@ export function initStage(canvas, { reduced, mobile }) {
       return new Promise((res) => { intro.done = res; readyAll().then(() => { if (intro) { intro.ready = true; intro.run = !window.__introHold; } }); });   // __introHold: a test hook that holds it at the start
     },
     skipIntro() { if (intro) { intro.run = true; intro.t = INTRO; } },
+    // when main.js builds each piece of the page: one per lamp, then the headline at sunrise, the rest as the orb forms
+    INTRO_BEATS: [LAMP_AT[0], LAMP_AT[1], LAMP_AT[2], 4.0, ORB[0] + 0.6, ORB[1] + 0.2, ORB[1] + 0.35, ORB[1] + 0.7],
     get introReady() { return !!(intro && intro.ready); },
     wave() { K.wave(); setTimeout(() => K.setHappy(hoverKai), 1600); },
   };

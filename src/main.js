@@ -168,15 +168,14 @@ if (!reduced) {
   window.addEventListener("load", () => ScrollTrigger.refresh());
 }
 
-/* ---------- 3D intro: plays once per visit over the live stage ----------
-   The studio is dark and only Kai's orb glows, close up. Its light spreads through the room as the
-   camera glides back to the hero shot, then the page builds itself: each piece appears as a
-   frosted block and sharpens into place. */
+/* ---------- 3D intro: lights on. Plays once per visit over the live stage ----------
+   The studio is dark at dawn. Each pendant lamp that clicks on builds a piece of the page (logo,
+   menu, greeting), sunrise brings the headline, and as Kai lifts his paw and the orb forms, the
+   rest arrives. Each piece appears as a frosted block and sharpens into place. */
 {
   const intro = $("#intro");
   const PIECES = [".top .mark", ".top nav", ".hero-hi", "#hero-title", ".hero-side p", ".hero-cta .btn-amber", ".hero-cta .btn-ghost", "#hint"]
     .map((q) => document.querySelector(q)).filter(Boolean);
-  const BUILD_AT = 4.3;                               // seconds into the intro when the page starts to build
   let done = false, built = 0;
   const buildNext = () => {
     const el = PIECES[built++]; if (!el) return;
@@ -200,21 +199,18 @@ if (!reduced) {
     root.classList.add("intro-on");
     if (lenis) lenis.stop();
     PIECES.forEach((el) => el.classList.add("bld", "hidden-bld"));
-    const bar = $("#intro-progress"), cap1 = $("#cap1"), cap2 = $("#cap2");
-    const step = 0.16;
+    const bar = $("#intro-progress"), beats = stage.INTRO_BEATS;
     stage.intro((t, total) => {
       intro.classList.add("live");                                // Skip shows only once the intro is playing
       bar.style.width = (t / total) * 100 + "%";
-      cap1.classList.toggle("on", t > 0.5 && t < 2.3);
-      cap2.classList.toggle("on", t > 2.5 && t < 4.3);
-      intro.classList.toggle("late", t > BUILD_AT);                // the page is building: Skip steps aside
-      while (!done && built < PIECES.length && t >= BUILD_AT + built * step) buildNext();
+      intro.classList.toggle("late", t > beats[3]);                // the headline is in: Skip steps aside
+      while (!done && built < PIECES.length && t >= beats[built]) buildNext();
     }).then(finish);
     $("#intro-skip").addEventListener("click", () => stage.skipIntro());
     window.addEventListener("keydown", (e) => { if (e.key === "Escape") stage.skipIntro(); });
-    // never keep the hero waiting: if the 3D isn't ready within 3.5 s, show the site straight away
+    // never keep the hero waiting: if the studio isn't ready within 5 s, show the site straight away
     // (finish() doesn't depend on the render loop, so the hero appears even if 3D stalls)
-    setTimeout(() => { if (!stage.introReady && !done) { stage.skipIntro(); finish(); } }, 3500);
+    if (!window.__introHold) setTimeout(() => { if (!stage.introReady && !done) { stage.skipIntro(); finish(); } }, 5000);   // (__introHold: test hook)
   }
 }
 

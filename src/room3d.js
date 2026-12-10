@@ -150,10 +150,12 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
     depthTest: false, depthWrite: false,
   });
   const outMat = new THREE.ShaderMaterial({
-    uniforms: { tex: { value: null }, veil: { value: 0 }, ivory: { value: new THREE.Color(ivory) }, dim: { value: 1 }, pool: { value: new THREE.Vector4(0.5, 0.5, 0, 1) } },
+    uniforms: { tex: { value: null }, veil: { value: 0 }, ivory: { value: new THREE.Color(ivory) }, dim: { value: 1 }, pool: { value: new THREE.Vector4(0.5, 0.5, 0, 1) },
+      lamps: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, asp: { value: 1 } },
     vertexShader: vs,
     fragmentShader: `varying vec2 vUv; uniform sampler2D tex; uniform float veil; uniform vec3 ivory;
       uniform float dim; uniform vec4 pool;      // intro: how lit the room is, and a pool of light (x, y, radius, aspect)
+      uniform vec4 lamps[3]; uniform float asp;  // intro: the pendant lamps' pools (x, y, radius, strength)
       vec3 toSRGB(vec3 c){ c = clamp(c, 0., 1.); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
       void main(){
         vec3 c = toSRGB(texture2D(tex, vUv).rgb);
@@ -161,9 +163,21 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
         c *= mix(.86, 1., v);
         if (dim < .999) {
           float d = length((vUv - pool.xy) * vec2(pool.w, 1.));
-          float lit = max(dim, 1. - smoothstep(pool.z * .3, pool.z, d));
-          c *= mix(vec3(.035, .03, .035), vec3(1.), lit);
-          c += vec3(.9, .45, .14) * (1. - smoothstep(0., pool.z * .6 + .05, d)) * (1. - dim) * .12;   // the orb's warm spill
+          float lit = max(dim, (1. - smoothstep(pool.z * .3, pool.z, d)) * step(.001, pool.z));
+          vec3 warm = vec3(.9, .45, .14) * (1. - smoothstep(0., pool.z * .6 + .05, d)) * step(.001, pool.z) * .12;   // the orb's warm spill
+          vec3 lampTint = vec3(0.);
+          for (int i = 0; i < 3; i++) {                 // each pendant lamp lights a warm pool of the room around it
+            vec4 L = lamps[i];
+            float e = length((vUv - L.xy) * vec2(asp, 1.));
+            float f = L.w * (1. - smoothstep(0., L.z, e));
+            f *= f;                                      // a soft, quick falloff, like light from a bulb
+            lit = max(lit, .75 * f);
+            lampTint += vec3(.0, .2, .45) * f;           // tungsten: warmer than daylight
+            warm += vec3(1., .62, .3) * L.w * pow(1. - smoothstep(0., L.z * .16, e), 2.) * .55;   // the glowing globe itself
+          }
+          c *= mix(vec3(.028, .034, .052), vec3(1.) - min(lampTint, vec3(.5)) * (1. - dim), lit);   // before the lights: a dark, blue dawn
+          c += warm * (1. - dim);
+          c *= mix(vec3(1.), vec3(1.1, .97, .84), smoothstep(.15, .6, dim) * (1. - smoothstep(.75, 1., dim)));   // sunrise warms the room as it comes up
         }
         gl_FragColor = vec4(mix(c, ivory, veil), 1.);
       }`,
@@ -194,8 +208,16 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
         plants: plants ? { at: at(plants), amt: +plantU.uAmt.value.toFixed(2) } : null,
       };
     },
+    // world positions of the pendant lamps (the globes, then the ring), for the intro's lights-on
+    lamps() {
+      const box = new THREE.Box3(), v = new THREE.Vector3();
+      return glows.map((g) => { box.setFromObject(g.o); box.getCenter(v); return { name: g.o.name, p: v.clone(), bottom: box.min.y }; });
+    },
+    bounds() { const b = new THREE.Box3().setFromObject(room); return [b.min.toArray().map((x) => +x.toFixed(2)), b.max.toArray().map((x) => +x.toFixed(2))]; },
     // intro: 1 = the studio lit as usual; below it the room is dark apart from a pool of light at (x, y) in 0..1
-    setDim(level, x = 0.5, y = 0.5, radius = 0) { outMat.uniforms.dim.value = level; outMat.uniforms.pool.value.set(x, y, radius, w0 / Math.max(1, h0)); },
+    setDim(level, x = 0.5, y = 0.5, radius = 0) { outMat.uniforms.dim.value = level; outMat.uniforms.pool.value.set(x, y, radius, w0 / Math.max(1, h0)); outMat.uniforms.asp.value = w0 / Math.max(1, h0); },
+    // intro: the pendant lamps' pools of light, as [x, y, radius, strength] in screen 0..1
+    setLamps(list) { outMat.uniforms.lamps.value.forEach((v, i) => { const l = list[i]; l ? v.set(l[0], l[1], l[2], l[3]) : v.set(0, 0, 0, 0); }); },
     pointer(x, y, has) { ndc.set(x, y); if (!hasPointer && has) prevNdc.set(x, y); hasPointer = has; },
     resize(w, h) {
       const bw = Math.max(2, Math.round(w * scale)), bh = Math.max(2, Math.round(h * scale));

@@ -68,13 +68,10 @@ html.has3d, .has3d body { background: transparent; }
 /* ---------- intro: plays over the live 3D stage ---------- */
 .intro { position: fixed; inset: 0; z-index: 60; pointer-events: none; transition: opacity .8s var(--ease), visibility .8s; }
 .intro.out { opacity: 0; visibility: hidden; }
-.intro-cap { position: absolute; left: 50%; top: 16%; transform: translate(-50%, 12px); margin: 0; color: rgba(243, 237, 226, .85); font-size: 18px; letter-spacing: .02em; opacity: 0; filter: blur(8px); transition: opacity .9s var(--ease), transform .9s var(--ease), filter .9s var(--ease); white-space: nowrap; }
-.intro-big { top: auto; left: max(5vw, 20px); bottom: clamp(32px, 8vh, 88px); transform: translateY(12px); font: 600 clamp(56px, 7vw, 104px)/1 var(--serif); color: var(--ivory); letter-spacing: -0.03em; text-shadow: 0 2px 24px rgba(0, 0, 0, .3); }
-.intro-cap.intro-big.on { transform: none; }
-@media (min-width: 901px) { .intro-big { left: auto; right: max(5vw, 20px); bottom: clamp(96px, 14vh, 140px); text-align: right; } }   /* clear of Kai as the camera arcs past him */
 .intro-ui { transition: opacity .4s var(--ease); }
 .intro:not(.live) .intro-ui, .intro.late .intro-ui { opacity: 0; pointer-events: none; }
-.intro-cap.on { opacity: 1; transform: translate(-50%, 0); filter: blur(0); }
+.intro:not(.live)::after { content: ""; position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px; border-radius: 50%; border: 2px solid rgba(243, 237, 226, .18); border-top-color: var(--orange); animation: introSpin .9s linear infinite; }   /* the studio is still loading */
+@keyframes introSpin { to { transform: rotate(360deg); } }
 .intro-ui { position: absolute; right: max(4vw, 16px); bottom: max(5vh, 24px); display: flex; gap: 8px; pointer-events: auto; }
 .intro-btn { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid rgba(243, 237, 226, .4); background: rgba(14, 16, 20, .35); color: var(--ivory); font: 500 15px var(--sans); cursor: pointer; transition: background-color .2s var(--ease), color .2s var(--ease); }
 .intro-btn:hover { background: var(--ivory); color: var(--ink); }
