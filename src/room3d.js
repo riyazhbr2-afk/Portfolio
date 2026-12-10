@@ -13,6 +13,7 @@ import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 
 const S = 2.0;                                  // world units per metre (Kai is about a metre tall to the waist)
 const ROOM_AT = new THREE.Vector3(0, -1.2, -2.5);   // where the model's origin goes: floor 1.7 m below the eye
+const SKY_ROT = Math.PI / 2;
 
 export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/", reduced = false }) {
   const scene = new THREE.Scene();
@@ -79,6 +80,9 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
   texLoader.load(`${base}studio/sky${q}.jpg`, (t) => {
     t.colorSpace = THREE.SRGBColorSpace; t.mapping = THREE.EquirectangularReflectionMapping;
     sky = t; if (ready) scene.background = t;
+    // the panorama was rendered looking along Blender's +y (three's -z); three puts an equirect's centre at +x
+    const r = new URLSearchParams(location.search).get("skyrot");
+    scene.backgroundRotation.set(0, r !== null ? +r : SKY_ROT, 0);
   });
   let sky = null;
 
@@ -167,6 +171,22 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
   return {
     scene,
     get ready() { return ready; },
+    // test hook (stage exposes it only with ?debug): where each moving thing is on screen, and how it is moving
+    hitTest(cam, x, y) {
+      cam.updateMatrixWorld(); ray.setFromCamera(new THREE.Vector2(x, y), cam);
+      return ray.intersectObject(room, true).slice(0, 4).map((h) => h.object.name + "@" + h.distance.toFixed(1));
+    },
+    probe(cam) {
+      cam.updateMatrixWorld();
+      const v = new THREE.Vector3(), box = new THREE.Box3();
+      const at = (o) => { box.setFromObject(o).getCenter(v); v.project(cam); return [Math.round((v.x + 1) * 50), Math.round((1 - v.y) * 50)]; };
+      return {
+        chairs: chairs.map((c) => ({ name: c.o.name, at: at(c.o), spin: +c.a.toFixed(3) })),
+        swings: swings.map((s) => ({ name: s.o.name, at: at(s.o), ax: +s.ax.toFixed(3), az: +s.az.toFixed(3) })),
+        glows: glows.map((g) => +g.k.toFixed(2)),
+        plants: plants ? { at: at(plants), amt: +plantU.uAmt.value.toFixed(2) } : null,
+      };
+    },
     pointer(x, y, has) { ndc.set(x, y); if (!hasPointer && has) prevNdc.set(x, y); hasPointer = has; },
     resize(w, h) {
       const bw = Math.max(2, Math.round(w * scale)), bh = Math.max(2, Math.round(h * scale));

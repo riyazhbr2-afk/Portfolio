@@ -41,11 +41,17 @@ export function initStage(canvas, { reduced, mobile }) {
   const room = createRoom(renderer, { mobile, ivory: IVORY, reduced });
   const scene = new THREE.Scene();          // the sharp layer: the lion and the orb
   const camera = new THREE.PerspectiveCamera(mobile ? 36 : 34, 1, 0.1, 80);
+  if (location.search.includes("debug")) window.__studio = {
+    probe: () => room.probe(camera),
+    // what the pointer at (x, y) will be over once the eased camera has settled there
+    hitAt: (x, y) => { const c = camera.clone(); c.position.set(cur.cam.x + x * PAR_X, cur.cam.y + y * PAR_Y, cur.cam.z); c.lookAt(cur.look); return room.hitTest(c, x, y); },
+  };
   const lion = createKai(); scene.add(lion);
   const K = lion.userData;
 
   /* ---------- pointer ---------- */
   const pointer = { x: 0, y: 0, has: false, last: 0 };
+  const par = { x: 0, y: 0 }, PAR_X = 0.6, PAR_Y = 0.28;     // eased pointer, and how far it moves the camera
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   window.addEventListener("pointermove", (e) => {
     pointer.x = (e.clientX / innerWidth) * 2 - 1; pointer.y = -(e.clientY / innerHeight) * 2 + 1;
@@ -106,9 +112,11 @@ export function initStage(canvas, { reduced, mobile }) {
     prevLion.copy(cur.lion); cur.lion.lerp(v3.set(...S.lion), k);
     for (const p of ["ry", "veil", "blur", "fx", "sink"]) cur[p] += (S[p] - cur[p]) * k;
 
-    const px = pointer.has && !reduced ? pointer.x : 0, py = pointer.has && !reduced ? pointer.y : 0;
-    // the studio is real 3D now, so the pointer moves the view through it
-    camera.position.set(cur.cam.x + px * 0.6, cur.cam.y + py * 0.28, cur.cam.z);
+    // the studio is real 3D now, so the pointer moves the view through it, eased so the room drifts rather than jumps
+    const kp = 1 - Math.exp(-3 * rawDt);
+    par.x += ((pointer.has && !reduced ? pointer.x : 0) - par.x) * kp;
+    par.y += ((pointer.has && !reduced ? pointer.y : 0) - par.y) * kp;
+    camera.position.set(cur.cam.x + par.x * PAR_X, cur.cam.y + par.y * PAR_Y, cur.cam.z);
     camera.lookAt(cur.look);
 
     // the lion walks to its place; the step bob follows how fast it is moving
