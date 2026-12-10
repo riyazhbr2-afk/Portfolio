@@ -235,14 +235,14 @@ export function initStage(canvas, { reduced, mobile }) {
       }));
       // the orb is born over his lifted paw, with its own warm spill
       const birth = ss(ORB[0] + 0.25, ORB[1], t);
-      K.setBirth(birth, ss(ORB[0] - 0.3, ORB[0] + 0.3, t) * (1 - ss(ORB[1] + 0.6, INTRO, t)));
+      K.setBirth(birth, ss(ORB[0] - 0.3, ORB[0] + 0.3, t));   // the paw stays up: the orb rests over it on the landing page
       lion.updateMatrixWorld(true); K.orbWorld(orbP); proj.copy(orbP).project(camera);
       room.setDim(light, (proj.x + 1) / 2, (proj.y + 1) / 2, 0.22 * birth);
       const kl = Math.min(1, 0.1 + lampSum * 0.1 + 0.9 * sun);
       K.setLight(kl);
       scene.environmentIntensity = 0.45 * kl;
       if (intro.onTime) intro.onTime(t, INTRO);
-      if (t >= INTRO) { const d = intro.done; intro = null; room.setDim(1); room.setLamps([]); K.setLight(1); K.setBirth(1, 0); scene.environmentIntensity = 0.45; d && d(); }
+      if (t >= INTRO) { const d = intro.done; intro = null; room.setDim(1); room.setLamps([]); K.setLight(1); K.setBirth(1, null); scene.environmentIntensity = 0.45; d && d(); }
     }
 
     if (pointer.has) {
@@ -272,7 +272,15 @@ export function initStage(canvas, { reduced, mobile }) {
     else slow = 0;
   };
   let raf = 0;
-  const loop = () => { frame(); adapt(); raf = requestAnimationFrame(loop); };
+  // never let one bad frame stop the page: keep looping, and if the intro is playing, end it so the hero shows
+  const loop = () => {
+    try { frame(); adapt(); }
+    catch (e) {
+      console.error(e);
+      if (intro) { const d = intro.done; intro = null; try { room.setDim(1); room.setLamps([]); K.setLight(1); K.setBirth(1, null); } catch (e2) {} d && d(); }
+    }
+    raf = requestAnimationFrame(loop);
+  };
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { cancelAnimationFrame(raf); raf = -1; }
     else if (raf === -1) { raf = 0; clock.getDelta(); lastT = performance.now(); loop(); }

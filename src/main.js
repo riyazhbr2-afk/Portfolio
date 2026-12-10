@@ -210,7 +210,10 @@ if (!reduced) {
     window.addEventListener("keydown", (e) => { if (e.key === "Escape") stage.skipIntro(); });
     // never keep the hero waiting: if the studio isn't ready within 5 s, show the site straight away
     // (finish() doesn't depend on the render loop, so the hero appears even if 3D stalls)
-    if (!window.__introHold) setTimeout(() => { if (!stage.introReady && !done) { stage.skipIntro(); finish(); } }, 5000);   // (__introHold: test hook)
+    if (!window.__introHold) {
+      setTimeout(() => { if (!stage.introReady && !done) { stage.skipIntro(); finish(); } }, 5000);
+      setTimeout(() => { if (!done) { stage.skipIntro(); finish(); } }, 16000);   // whatever happens, the hero is up by 16 s
+    }   // (__introHold: test hook)
   }
 }
 
