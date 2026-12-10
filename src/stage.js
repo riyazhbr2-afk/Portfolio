@@ -48,6 +48,7 @@ export function initStage(canvas, { reduced, mobile }) {
     lamps: () => room.lamps().map((l) => [l.name, l.p.toArray().map((x) => +x.toFixed(2))]), bounds: () => room.bounds(),
     introAt: (t) => { if (intro) { intro.run = false; intro.t = t; } },   // pin the intro at t seconds
     introState: () => intro && { t: intro.t, run: intro.run, ready: !!intro.ready },
+    hideKai: (v = true) => { lion.visible = !v; },
     kaiPose: () => ({ yaw: +lion.rotation.y.toFixed(2), at: lion.position.toArray().map((x) => +x.toFixed(2)), cam: camera.position.toArray().map((x) => +x.toFixed(2)) }),
     // what the pointer at (x, y) will be over once the eased camera has settled there
     hitAt: (x, y) => { const c = camera.clone(); c.position.set(cur.cam.x + x * PAR_X, cur.cam.y + y * PAR_Y, cur.cam.z); c.lookAt(cur.look); return room.hitTest(c, x, y); },

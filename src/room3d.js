@@ -7,7 +7,7 @@
 //   - the globe pendants and the ring light swing when brushed, and sway with fast pointer moves
 //   - the plants rustle where the pointer passes
 //   - lights glow brighter under the pointer
-// Until the model has loaded, the photograph of the studio stands in. It is rendered at reduced
+// Until the model has loaded, a still of the studio stands in. It is rendered at reduced
 // size, blurred as much as asked, then drawn behind the sharp lion; `veil` mixes ivory over it.
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
