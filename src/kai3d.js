@@ -4,8 +4,9 @@
 // vertex shader: everything above the collar turns about a pivot inside the neck, with a weight
 // that fades through the collar so the mane and the jacket stay joined. Normals turn with it, so
 // the lighting follows the head. The upper body turns a little too and he breathes. On the landing
-// page a glowing orb floats beside him; further down it flies into his left hand and becomes a
-// pointing stick with the orb as its glowing tip, aimed at the words he is talking about.
+// page a glowing orb floats beside him; further down it flies into his left hand and goes out,
+// and he talks with his hands like a presenter: his forearms bend at the elbows, swing out, and
+// turn palm-up, in gestures that change every few seconds and lean toward the words he explains.
 // Same interface as the previous Kai.
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -17,10 +18,11 @@ const CUT = -0.28;                  // the jacket hem: kept at the bottom of the
 const PIVOT = [0, 0.5, -0.02];      // inside the neck, under the mane
 const SPINE = [0, -0.2, -0.05];     // the upper body turns about here
 const HEAD = [0, 0.72, 0.18];       // the face, for aiming the look
-// his left arm (on the viewer's right): it hangs clear of the jacket below the armpit (x > 0.22)
-const ELBOW = [0.32, 0.03, 0.07];
+// his arms hang clear of the jacket below the armpits (|x| > 0.22), so they can bend without tearing
+const ELBOW = [0.32, 0.03, 0.07];   // left elbow (viewer's right); the right one is mirrored
 const SHOULDER = [0.27, 0.26, 0.0];
-const GRIP = [0.31, -0.29, 0.16];   // inside his closed hand
+const WRIST = [0.31, -0.17, 0.12];
+const HAND = [0.31, -0.29, 0.14];   // the middle of his left hand
 
 const SHADER_HEAD = /* glsl */ `
   uniform float kYaw, kPitch, kRoll, kBody, kBreath;
@@ -32,13 +34,51 @@ const SHADER_HEAD = /* glsl */ `
   float kHeadW(vec3 p) { return smoothstep(0.36, 0.54, p.y) * (1.0 - smoothstep(0.30, 0.42, abs(p.x)) * (1.0 - smoothstep(0.5, 0.62, p.y))); }
   // how much of the body's turn: the torso and above, fading out at the hips
   float kBodyW(vec3 p) { return smoothstep(-0.45, -0.15, p.y); }
-  uniform float kElbX, kElbZ, kShX;
-  uniform vec3 kElbow, kShoulder;
-  // the left arm: the forearm bends at the elbow, the whole arm swings a little forward at the shoulder
-  float kArmMask(vec3 p) { return smoothstep(0.218, 0.232, p.x) * (1.0 - smoothstep(0.12, 0.2, p.y)) * step(-0.45, p.y); }
-  mat3 kForeR(vec3 p) { float w = kArmMask(p) * (1.0 - smoothstep(-0.05, 0.08, p.y)); return kRotZ(kElbZ * w) * kRotX(kElbX * w); }
-  mat3 kShR(vec3 p) { float w = kArmMask(p) * (1.0 - smoothstep(0.04, 0.2, p.y)); return kRotX(kShX * w); }
-  vec3 kArmPos(vec3 p) { if (kArmMask(p) <= 0.0) return p; vec3 q = kForeR(p) * (p - kElbow) + kElbow; return kShR(p) * (q - kShoulder) + kShoulder; }
+  // the arms: x = forearm raised forward at the elbow, y = forearm swung out to the side,
+  // z = whole arm forward at the shoulder, w = the hand turned palm-up at the wrist
+  uniform vec4 kArmL, kArmR;
+  uniform vec3 kElbow, kShoulder, kWrist;
+  // which points are arm. Below the armpits each arm (with its hand) is its own piece of the mesh,
+  // labelled in the model (_arm: +1 his left, -1 his right), so the jacket beside it never bends
+  // with it; above, the upper arm is everything outside the shoulder seam, fading out at the shoulder.
+  attribute float _arm;
+  float kMask(vec3 p, float side) {
+    float m = p.y < 0.12 ? step(0.5, side * _arm) : smoothstep(0.218, 0.232, side * p.x);
+    return m * (1.0 - smoothstep(0.12, 0.2, p.y));
+  }
+  // the three bends of one arm at point p: wrist twist (about the hanging forearm's own axis),
+  // elbow, shoulder. Weights fade across each joint so the sleeve bends instead of creasing.
+  void kArmBends(vec3 p, float side, vec4 a, float m, out mat3 wr, out mat3 fo, out mat3 sh) {
+    float ww = m * (1.0 - smoothstep(-0.22, -0.14, p.y));
+    float wf = m * (1.0 - smoothstep(-0.05, 0.08, p.y));
+    float ws = m * (1.0 - smoothstep(0.04, 0.2, p.y));
+    wr = kRotY(side * a.w * ww);
+    fo = kRotZ(side * a.y * wf) * kRotX(-a.x * wf);
+    sh = kRotX(-a.z * ws);
+  }
+  vec3 kArmPos(vec3 p) {
+    for (int i = 0; i < 2; i++) {
+      float side = i == 0 ? 1.0 : -1.0;
+      float m = kMask(p, side);
+      if (m <= 0.0) continue;
+      vec3 E = vec3(side * kElbow.x, kElbow.yz), Sh = vec3(side * kShoulder.x, kShoulder.yz), Wa = vec3(side * kWrist.x, 0.0, kWrist.z);
+      mat3 wr, fo, sh; kArmBends(p, side, i == 0 ? kArmL : kArmR, m, wr, fo, sh);
+      vec3 q = wr * (p - Wa) + Wa;
+      q = fo * (q - E) + E;
+      return sh * (q - Sh) + Sh;
+    }
+    return p;
+  }
+  mat3 kArmN(vec3 p) {
+    for (int i = 0; i < 2; i++) {
+      float side = i == 0 ? 1.0 : -1.0;
+      float m = kMask(p, side);
+      if (m <= 0.0) continue;
+      mat3 wr, fo, sh; kArmBends(p, side, i == 0 ? kArmL : kArmR, m, wr, fo, sh);
+      return sh * fo * wr;
+    }
+    return mat3(1.0);
+  }
   mat3 kHeadR(vec3 p) { float w = kHeadW(p); return kRotY(kYaw * w) * kRotX(kPitch * w) * kRotZ(kRoll * w); }
 `;
 
@@ -46,8 +86,8 @@ export function createKai(base = "img/") {
   const kai = new THREE.Group(); kai.name = "kai";
   const uni = {
     kYaw: { value: 0 }, kPitch: { value: 0 }, kRoll: { value: 0 }, kBody: { value: 0 }, kBreath: { value: 0 },
-    kElbX: { value: 0 }, kElbZ: { value: 0 }, kShX: { value: 0 },
-    kElbow: { value: new THREE.Vector3(...ELBOW) }, kShoulder: { value: new THREE.Vector3(...SHOULDER) },
+    kArmL: { value: new THREE.Vector4() }, kArmR: { value: new THREE.Vector4() },
+    kElbow: { value: new THREE.Vector3(...ELBOW) }, kShoulder: { value: new THREE.Vector3(...SHOULDER) }, kWrist: { value: new THREE.Vector3(...WRIST) },
     kPivot: { value: new THREE.Vector3(...PIVOT) }, kSpine: { value: new THREE.Vector3(...SPINE) },
   };
   // the model sits in its own group, scaled, with the jacket hem at the group's origin
@@ -68,7 +108,7 @@ export function createKai(base = "img/") {
       sh.vertexShader = sh.vertexShader
         .replace("#include <common>", "#include <common>\nvarying float kModelY;\n" + SHADER_HEAD)
         .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>
-          objectNormal = kRotY(kBody * kBodyW(position)) * (kHeadR(position) * (kShR(position) * (kForeR(position) * objectNormal)));`)
+          objectNormal = kRotY(kBody * kBodyW(position)) * (kHeadR(position) * (kArmN(position) * objectNormal));`)
         .replace("#include <begin_vertex>", `#include <begin_vertex>
           transformed = kArmPos(transformed);
           kModelY = transformed.y;
@@ -101,7 +141,7 @@ export function createKai(base = "img/") {
   const fill = new THREE.DirectionalLight("#dfe6ff", 0.55); fill.position.set(-4, 1.5, 3); lights.add(fill, fill.target);
   for (const l of [key, rim, fill]) l.target.position.set(0, 1.2, 0);
 
-  /* ---------- the orb (landing page) that becomes his pointing stick (every page after it) ---------- */
+  /* ---------- the orb (landing page); after the hero it flies into his left hand and goes out ---------- */
   const glowTex = (() => {
     const c = document.createElement("canvas"); c.width = c.height = 128;
     const g = c.getContext("2d"), r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -134,43 +174,29 @@ export function createKai(base = "img/") {
   const wide = new THREE.Sprite(additive(new THREE.Color(0.9, 0.42, 0.12))); wide.renderOrder = -2; orb.add(wide);
   const orbLight = new THREE.PointLight("#ff8a2a", 2.4, 3.2, 1.4); orb.add(orbLight);
 
-  // the pointer: a telescopic presenter's pointer, held in his left fist. A leather-wrapped handle
-  // with a brass pommel and collar, and four polished steel sections that slide out one after the
-  // other; the shrunken orb rides on the tip as its glowing point. Stick space: +y points, the
-  // origin is the middle of his fist.
-  const stick = new THREE.Group(); stick.visible = false; kai.add(stick);
-  const brass = new THREE.MeshPhysicalMaterial({ color: "#c79a52", metalness: 1, roughness: 0.28, clearcoat: 0.4 });
-  const steel = new THREE.MeshPhysicalMaterial({ color: "#d9dade", metalness: 1, roughness: 0.16, clearcoat: 0.3 });
-  const leather = (() => {
-    // a spiral leather wrap: colour and bump from one small canvas, repeated along the handle
-    const c = document.createElement("canvas"); c.width = 64; c.height = 256; const g = c.getContext("2d");
-    g.fillStyle = "#2a1b13"; g.fillRect(0, 0, 64, 256);
-    for (let i = -4; i < 20; i++) { g.strokeStyle = "rgba(0,0,0,0.55)"; g.lineWidth = 2.2; g.beginPath(); g.moveTo(0, i * 16); g.lineTo(64, i * 16 + 22); g.stroke();
-      g.strokeStyle = "rgba(255,220,190,0.07)"; g.lineWidth = 5; g.beginPath(); g.moveTo(0, i * 16 + 7); g.lineTo(64, i * 16 + 29); g.stroke(); }
-    for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? "0,0,0" : "255,230,200"},${Math.random() * 0.08})`; g.fillRect(Math.random() * 64, Math.random() * 256, 1.5, 1.5); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
-    const bump = new THREE.CanvasTexture(c); bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
-    return new THREE.MeshPhysicalMaterial({ map: t, bumpMap: bump, bumpScale: 1.2, roughness: 0.62, sheen: 0.4, sheenColor: new THREE.Color("#6b4a36"), sheenRoughness: 0.6 });
-  })();
-  const lathe = (pts, mat) => new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 32), mat);
-  // handle: slightly swelled in the palm, tapering to the collar
-  const handle = lathe([[0.0, -0.165], [0.03, -0.165], [0.034, -0.12], [0.036, -0.03], [0.034, 0.06], [0.029, 0.13], [0.0, 0.13]], leather);
-  stick.add(handle);
-  stick.add(lathe([[0, -0.215], [0.012, -0.214], [0.03, -0.2], [0.038, -0.18], [0.037, -0.163], [0.03, -0.158], [0, -0.158]], brass));   // pommel
-  stick.add(lathe([[0, 0.12], [0.031, 0.12], [0.032, 0.135], [0.027, 0.16], [0.02, 0.175], [0, 0.175]], brass));                         // collar
-  // telescopic sections: unit-length tubes, scaled to length each frame
-  const SECT = [0.017, 0.0135, 0.0105, 0.0078];
-  const sections = SECT.map((r) => {
-    const g = new THREE.Group(); stick.add(g);
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.96, r, 1, 24, 1, true).translate(0, 0.5, 0), steel); g.add(tube);
-    const lip = new THREE.Mesh(new THREE.TorusGeometry(r * 1.04, r * 0.22, 8, 24).rotateX(Math.PI / 2), steel); g.add(lip);
-    return { g, tube, lip };
-  });
-  const capTip = new THREE.Mesh(new THREE.SphereGeometry(0.009, 16, 12), steel); stick.add(capTip);
-  const BASE = 0.17;                           // where the first section leaves the collar
-  const AX = new THREE.Vector3(1, 0, 0), AZ = new THREE.Vector3(0, 0, 1);
-  const Y = new THREE.Vector3(0, 1, 0), aim = new THREE.Vector3(), dir = new THREE.Vector3(), gp = new THREE.Vector3(), qTo = new THREE.Quaternion();
-  const restDir = new THREE.Vector3(0.55, 0.8, 0.25).normalize(), aimDir = restDir.clone(), tipP = new THREE.Vector3(), rest = new THREE.Vector3(), up = new THREE.Vector3();
+  const rest = new THREE.Vector3(), hand = new THREE.Vector3(), aim = new THREE.Vector3();
+  const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0), AZ = new THREE.Vector3(0, 0, 1);
+  // a point of one arm run through the same bends as the shader (hand and forearm: full weights)
+  const armPoint = (out, p, side, a) => {
+    out.set(side * p[0], p[1], p[2]);
+    const W = [side * WRIST[0], 0, WRIST[2]], E = [side * ELBOW[0], ELBOW[1], ELBOW[2]], Sh = [side * SHOULDER[0], SHOULDER[1], SHOULDER[2]];
+    const about = (c, ax, ang) => { out.x -= c[0]; out.y -= c[1]; out.z -= c[2]; out.applyAxisAngle(ax, ang); out.x += c[0]; out.y += c[1]; out.z += c[2]; };
+    about(W, AY, side * a.w);
+    out.x -= E[0]; out.y -= E[1]; out.z -= E[2]; out.applyAxisAngle(AX, -a.x).applyAxisAngle(AZ, side * a.y); out.x += E[0]; out.y += E[1]; out.z += E[2];
+    about(Sh, AX, -a.z);
+    return out;
+  };
+  // presenter gestures, as [forearm forward, forearm out, arm forward, palm up] for the arm nearer
+  // the words ("near") and the other one ("far")
+  const POSES = [
+    { near: [1.55, 0.55, 0.35, 0.7], far: [1.0, 0.2, 0.12, 0.4] },    // one open hand toward the words
+    { near: [1.45, 0.45, 0.3, 0.6], far: [1.45, 0.45, 0.3, 0.6] },    // both palms open, "here's the thing"
+    { near: [1.35, 0.85, 0.45, 0.6], far: [0.6, 0.05, 0.05, 0.1] },   // presenting: hand out toward the text
+    { near: [0.85, 0.15, 0.05, 0.3], far: [1.6, 0.3, 0.3, 0.7] },     // explaining with the other hand
+    { near: [1.15, 0.25, 0.12, 0.5], far: [1.05, 0.2, 0.1, 0.4] },    // relaxed, between points
+  ];
+  const ORDER = [0, 1, 4, 2, 3, 1, 0, 4, 2];
+  const armL = new THREE.Vector4(), armR = new THREE.Vector4(), tgtL = new THREE.Vector4(), tgtR = new THREE.Vector4();
   const ss = (a, b, x) => { const u = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
 
   /* ---------- hit-testing against simple shapes (fast, and close to his silhouette) ---------- */
@@ -179,13 +205,12 @@ export function createKai(base = "img/") {
   const torso = new THREE.Box3(new THREE.Vector3(-0.38, -0.4, -0.27), new THREE.Vector3(0.38, 0.5, 0.15));
 
   /* ---------- behaviour ---------- */
-  const st = { by: 0, yaw: 0, pitch: 0, happy: 0, hop: 0, t: 0, walk: 0, skill: 4, point: 0, target: null, morph: 0, morphT: 0 };
+  const st = { by: 0, yaw: 0, pitch: 0, happy: 0, hop: 0, t: 0, walk: 0, skill: 4, target: null, morph: 0, morphT: 0, pose: 4, poseI: 0, poseLeft: 0, side: 1, talk: 0 };
   const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
-  const first = (o) => { if (o.aimed) return false; o.aimed = true; return true; };
   kai.userData = {
     head, ready, cutHeight: 0,
-    // a world-space point to aim the stick at, or null to put it away
-    // 0 = the orb beside him (landing page), 1 = the orb has become the stick in his hand
+    // 0 = the orb beside him (landing page), 1 = the orb has gone into his hand and he talks with his hands
+    // pointAt: a world-space point on the words he is explaining (his gestures lean toward it), or null
     setMorph(m) { st.morphT = m; },
     pointAt(v) { if (v) { st.target = st.target || new THREE.Vector3(); st.target.copy(v); st.aimT = 1; } else st.aimT = 0; },
     look(x, y) { st.tx = x; st.ty = y; },
@@ -197,7 +222,7 @@ export function createKai(base = "img/") {
       mat.opacity = o;
     },
     setWalk(v) { st.walkT = v; },
-    setSkill(i) { st.skill = i; },
+    setSkill(i) { if (i !== st.skill) st.poseLeft = 0; st.skill = i; },
     setNarrow(b) { st.narrow = b; },
     setRef() {},
     hit(ray) {
@@ -224,78 +249,68 @@ export function createKai(base = "img/") {
       const bob = reduced ? 0 : Math.abs(Math.sin(t * 7)) * 0.03 * st.walk;
       const hop = st.hop > 0 ? Math.sin((1 - st.hop) * Math.PI) * 0.05 : 0;
       rig.position.y = -CUT * S + bob + hop;
-      // ---- orb -> stick ----
+      // ---- the orb goes into his hand; he talks with his hands ----
       st.morph = reduced ? st.morphT : damp(st.morph, st.morphT, 3.2, realDt);
       const m = st.morph;
-      const fly = ss(0, 0.5, m);          // the orb flies into his hand and shrinks...
-      const ext = ss(0.45, 1, m);         // ...then the stick slides out with the orb on its tip
-      // he lifts his forearm to point (a little, as a presenter would), and his hand carries the pointer
-      const arm = reduced ? (m > 0.5 ? 1 : 0) : ss(0.3, 0.85, m);
-      const elbX = -1.05 * arm, elbZ = 0.32 * arm, shX = -0.2 * arm;
-      uni.kElbX.value = elbX; uni.kElbZ.value = elbZ; uni.kShX.value = shX;
-      // the grip, run through the same bends as the shader (the fist is fully inside both)
-      gp.set(GRIP[0] - ELBOW[0], GRIP[1] - ELBOW[1], GRIP[2] - ELBOW[2]).applyAxisAngle(AX, elbX).applyAxisAngle(AZ, elbZ);
-      gp.x += ELBOW[0] - SHOULDER[0]; gp.y += ELBOW[1] - SHOULDER[1]; gp.z += ELBOW[2] - SHOULDER[2];
-      gp.applyAxisAngle(AX, shX); gp.x += SHOULDER[0]; gp.y += SHOULDER[1]; gp.z += SHOULDER[2];
-      { // the body's turn, weighted as in the shader by the hand's original height
-        const wb = ss(-0.45, -0.15, GRIP[1]), e = st.by * wb, c = Math.cos(e), n = Math.sin(e);
-        const dx = gp.x - SPINE[0], dz = gp.z - SPINE[2];
-        gp.set(SPINE[0] + dx * c + dz * n, gp.y, SPINE[2] - dx * n + dz * c);
-        gp.multiplyScalar(S); gp.y += rig.position.y; }
-      // where the pointer points: at the words when there are any, otherwise where it last pointed
+      // which side the words are on: the arm on that side does the presenting
       if (st.aimT && st.target) {
-        kai.updateMatrixWorld();
-        aim.copy(st.target); kai.worldToLocal(aim);
-        dir.subVectors(aim, gp); st.reachT = THREE.MathUtils.clamp(dir.length() - 0.25, 1.0, 2.3);
-        dir.z = Math.max(dir.z, 0.12 * dir.length());   // never into the room behind him
-        aimDir.copy(dir.normalize());
+        kai.updateMatrixWorld(); aim.copy(st.target); kai.worldToLocal(aim);
+        const want = aim.x >= 0 ? 1 : -1;                  // +x is his left (the viewer's right)
+        if (want !== st.side && Math.abs(aim.x) > 0.25) { st.side = want; st.poseLeft = Math.min(st.poseLeft, 0.25); }
       }
-      st.reach = damp(st.reach ?? 1.4, st.reachT ?? 1.4, 4, realDt);
-      dir.copy(aimDir);
-      // a slight hand tremor and a small emphasis now and then, so it reads as held, not mounted
-      if (!reduced) { dir.x += Math.sin(t * 1.3) * 0.01; dir.y += Math.sin(t * 0.9 + 1) * 0.012 + Math.max(0, Math.sin(t * 0.7)) ** 8 * 0.04; dir.normalize(); }
-      qTo.setFromUnitVectors(Y, dir);
-      stick.position.copy(gp);
-      stick.quaternion.slerp(qTo, first(st) ? 1 : 1 - Math.exp(-6 * realDt));
-      stick.visible = m > 0.42 && !!mesh;
-      stick.scale.setScalar(ss(0.42, 0.55, m));        // the handle forms in his fist as the orb arrives
-      // the sections slide out one after another, each overlapping the one before it
-      const total = Math.max(0, ext * st.reach - BASE);
-      const segL = total / SECT.length + 0.04;
-      let y = BASE;
-      sections.forEach((sc, i) => {
-        const l = Math.max(0.001, i === 0 ? segL : segL);
-        sc.g.position.y = y; sc.tube.scale.y = l; sc.lip.position.y = 0.004;
-        sc.g.visible = total > 0.002;
-        y += Math.max(0, l - 0.04);
-      });
-      capTip.position.y = y + 0.035; capTip.visible = total > 0.002;
-      // the tip, in Kai's space
-      up.copy(Y).applyQuaternion(stick.quaternion);
-      tipP.copy(gp).addScaledVector(up, Math.max(BASE, y + 0.04) * stick.scale.y);
+      st.talk = damp(st.talk, st.aimT ? 1 : 0.55, 2, realDt);
+      const g = ss(0.3, 0.9, m);                           // how much he gestures (none on the landing page)
+      if (reduced) st.pose = 4;
+      else if ((st.poseLeft -= realDt) <= 0) {
+        st.poseI = (st.poseI + 1) % ORDER.length; st.pose = ORDER[st.poseI];
+        st.poseLeft = 1.8 + ((st.poseI * 0.618) % 1) * 1.4;
+      }
+      if (window.__kaiGesture != null) st.pose = window.__kaiGesture;   // test hook
+      const P = POSES[st.pose];
+      const near = st.side > 0 ? tgtL : tgtR, far = st.side > 0 ? tgtR : tgtL;
+      near.set(...P.near); far.set(...P.far);
+      if (!reduced) {
+        // beats: small emphasis with the hands as he speaks, out of step between the two arms
+        const tk = st.talk * g;
+        const beat = (ph) => (Math.sin(t * 3.1 + ph) * 0.6 + Math.sin(t * 5.3 + ph * 2) * 0.4) * tk;
+        near.x += beat(0) * 0.09; near.w += beat(1.3) * 0.12;
+        far.x += beat(2.1) * 0.06; far.y += beat(0.7) * 0.03;
+      }
+      tgtL.multiplyScalar(g); tgtR.multiplyScalar(g);
+      const k = reduced ? 1e3 : 3.2;
+      armL.lerp(tgtL, 1 - Math.exp(-k * realDt)); armR.lerp(tgtR, 1 - Math.exp(-k * realDt));
+      uni.kArmL.value.copy(armL); uni.kArmR.value.copy(armR);
+      // his head nods along while he talks
+      if (!reduced) uni.kPitch.value += (Math.sin(t * 2.3) * 0.025 + Math.max(0, Math.sin(t * 1.1)) ** 6 * 0.05) * st.talk * g;
+      // where his left hand is now (the orb lands in it), with the body's turn as in the shader
+      armPoint(hand, HAND, 1, armL);
+      { const wb = ss(-0.45, -0.15, HAND[1]), e = st.by * wb, c = Math.cos(e), n = Math.sin(e);
+        const dx = hand.x - SPINE[0], dz = hand.z - SPINE[2];
+        hand.set(SPINE[0] + dx * c + dz * n, hand.y, SPINE[2] - dx * n + dz * c);
+        hand.multiplyScalar(S); hand.y += rig.position.y; }
       // the orb's resting place beside him, bobbing
       rest.set(ORB_AT[0] * (st.narrow ? 0.4 / 0.56 : 1), ORB_AT[1] + (reduced ? 0 : Math.sin(t * 2) * 0.025) + hop, ORB_AT[2]);
       { const dx = rest.x - SPINE[0] * S, dz = rest.z - SPINE[2] * S, c = Math.cos(st.by), n = Math.sin(st.by);
         rest.x = SPINE[0] * S + dx * c + dz * n; rest.z = SPINE[2] * S - dx * n + dz * c; }
-      // rest -> hand (with a little arc) -> tip
-      if (ext <= 0) { orb.position.lerpVectors(rest, gp, fly); orb.position.y += Math.sin(fly * Math.PI) * 0.18; }
-      else orb.position.copy(tipP);
-      const size = THREE.MathUtils.lerp(0.85, 0.3, fly) * (1 - ext) + 0.13 * ext;
-      globe.scale.setScalar(size);
-      const globeOp = 1 - ss(0.25, 0.6, m);
+      const fly = ss(0, 0.5, m);                           // flies to his hand with a little arc...
+      orb.position.lerpVectors(rest, hand, fly); orb.position.y += Math.sin(fly * Math.PI) * 0.18;
+      const gone = ss(0.35, 0.6, m);                       // ...and goes out in his palm
+      orb.visible = gone < 0.999;
+      globe.scale.setScalar(THREE.MathUtils.lerp(0.85, 0.3, fly) * (1 - gone));
+      const globeOp = 1 - ss(0.25, 0.55, m);
       for (const mt of lineMats) mt.opacity = (mt.isPointsMaterial ? 1 : 0.9) * globeOp;
       globe.visible = globeOp > 0.01;
-      core.visible = m > 0.3; core.scale.setScalar(ss(0.3, 0.7, m));
+      core.visible = m > 0.2 && gone < 1; core.scale.setScalar(ss(0.2, 0.4, m) * (1 - gone));
       if (!reduced) { const spin = 0.5 + st.happy * 1.5 + fly * 6; shell.rotation.y += dt * spin; nodes.rotation.y = shell.rotation.y; shell.rotation.x = Math.sin(t * 0.4) * 0.3; nodes.rotation.x = shell.rotation.x; }
-      // the glow: breathes, flares on hover and clicks, and tightens into the stick's glowing point
+      // the glow: breathes, flares on hover and clicks, and dies away in his hand
       { const pulse = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(t * 2.4);
         const lift = 0.75 + 0.25 * pulse + st.happy * 0.35 + (st.hop > 0 ? 0.4 * st.hop : 0);
-        const g = THREE.MathUtils.lerp(1, 0.32, m);   // the glow shrinks with the orb
+        const gl = THREE.MathUtils.lerp(1, 0.32, fly) * (1 - gone);
         haloIn.material.opacity = 0.9 * lift; halo.material.opacity = lift; wide.material.opacity = 0.75 * lift * (1 - 0.5 * m);
-        haloIn.scale.setScalar(R0 * 1.6 * g);
-        halo.scale.setScalar(R0 * (4.6 + 0.8 * pulse + st.happy * 1.0) * g);
-        wide.scale.setScalar(R0 * (8.5 + 1.5 * pulse + st.happy * 2.0) * g);
-        orbLight.intensity = 2.4 * lift * THREE.MathUtils.lerp(1, 0.45, m); }
+        haloIn.scale.setScalar(R0 * 1.6 * gl);
+        halo.scale.setScalar(R0 * (4.6 + 0.8 * pulse + st.happy * 1.0) * gl);
+        wide.scale.setScalar(R0 * (8.5 + 1.5 * pulse + st.happy * 2.0) * gl);
+        orbLight.intensity = 2.4 * lift * (1 - gone); }
     },
   };
   return kai;

@@ -40,7 +40,7 @@ export function initStage(canvas, { reduced, mobile }) {
   renderer.setPixelRatio(DPR);
 
   const room = createRoom(renderer, { mobile, ivory: IVORY, reduced });
-  const scene = new THREE.Scene();          // the sharp layer: the lion and his pointing stick
+  const scene = new THREE.Scene();          // the sharp layer: the lion
   const camera = new THREE.PerspectiveCamera(mobile ? 36 : 34, 1, 0.1, 80);
   if (location.search.includes("debug")) window.__studio = {
     probe: () => room.probe(camera),
