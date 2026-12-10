@@ -17,7 +17,9 @@ const S = 2.0;                                  // world units per metre (Kai is
 // Where Kai stands in the studio's plan (Blender metres) and which way the camera looks (degrees in the plan):
 // in the middle of the atrium, facing the curved wall with the Kinetix AI sign and the video wall, as in the
 // reference. The room is turned and moved so that spot is the world origin and that direction is -z.
-const KAI_PLAN = [3.0, 7.95], VIEW_PLAN = 192.0;
+// Kai's mark for the hero: on the open floor in front of the whiteboards, seen from the front right the way the
+// reference picture sees the atrium (VIEW_PLAN = 180 + the bearing from Kai to the hero camera, in degrees)
+const KAI_PLAN = [1.3, 1.6], VIEW_PLAN = 105.75;
 const FLOOR_Y = -1.2;                                  // floor 1.7 m below the eye
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const ROT = Math.PI - Math.atan2(Math.cos(VIEW_PLAN * Math.PI / 180), -Math.sin(VIEW_PLAN * Math.PI / 180));
@@ -28,7 +30,7 @@ const ROOM_AT = (() => {
 // a point in the plan (x, y, height in metres) -> world
 export const fromPlan = (x, y, z = 0) => new THREE.Vector3(x, z, -y).multiplyScalar(2.0).applyAxisAngle(Y_AXIS, ROT).add(ROOM_AT);
 // chairs tucked under their desks so Kai's walk in the intro is clear (metres, in the plan)
-const TUCK = { chair6: [0, -0.6], chair7: [0, -0.45] };
+const TUCK = {};
 const LIFT = 1.4;                                        // metres the pendants are raised
 const SKY_ROT = Math.PI / 2;
 const DECALS = { sign: "d_sign.png", videowall: "d_video.jpg", alcovetv: "d_wave.jpg", board0: "d_board.jpg", board1: "d_board.jpg",
@@ -170,7 +172,7 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
   }
 
   /* ---------- blur and composite ---------- */
-  const scale = mobile ? 0.45 : 0.6;
+  const scale = mobile ? 0.7 : 0.75;      // the hero shows the studio sharp, so it needs real resolution
   const rtA = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: true });
   const rtB = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
   const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);

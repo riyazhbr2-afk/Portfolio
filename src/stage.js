@@ -14,19 +14,24 @@ const IVORY = "#f3ede2";
 // its turn (ry), how veiled and blurred the room is, which part of the photo is centred, and how big Kai is.
 // Kai is shown waist up: his faded lower edge is kept at the bottom of the screen, `sink` lowers
 // it further (negative raises it, on phones, so he sits above the copy). Phones get their own framing.
+// the hero is the wide view of the atrium, as in the reference picture: Kai stands whole on the floor in front,
+// the logo wall and the video wall on the left, desks and pods in the middle, the balconies above (plan metres)
+const P = (x, y, z) => fromPlan(x, y, z).toArray();
+const HERO_D = { cam: P(2.33, -2.05, 1.62), look: P(-1.15, 8.64, 1.75) };
+const HERO_M = { cam: P(3.9, -1.57, 1.4), look: P(0.09, 3.06, 0.02) };     // on Kai's line to the video wall, looking down a little so he sits above the headline
 const SHOTS = {
-  hero:    { cam: [0, 2.2, 5.5], look: [0, 2.12, 0], lion: [-0.14, 0, 0], sink: 0, ry: 0, veil: 0, blur: 0.12, fx: 0.5, size: 1.22 },
-  about:   { cam: [-0.2, 2.2, 5.4], look: [-0.3, 2.1, -1], lion: [-1.9, 0, -0.6], sink: 0, ry: 0.16, veil: 0.5, blur: 1.4, fx: 0.42, size: 1.16 },
-  skills:  { cam: [0, 2.2, 5.4], look: [0, 2.1, 0], lion: [-1.9, 0, -0.4], sink: 0.2, ry: 0.16, veil: 0.42, blur: 1.1, fx: 0.55, size: 1.16 },
-  work:    { cam: [0, 2.3, 6], look: [0, 2.1, -2], lion: [-1.9, 0, -0.4], sink: 2.4, ry: 0.16, veil: 0.55, blur: 1.6, fx: 0.62, size: 1.0 },
-  contact: { cam: [0.2, 2.2, 5.4], look: [0.1, 2.1, 0], lion: [-1.9, 0, -0.2], sink: 0, ry: 0.16, veil: 0.4, blur: 1.0, fx: 0.4, size: 1.16 },
+  hero:    { ...HERO_D, lion: [0, 0, 0], sink: 0, ry: 0, veil: 0, blur: 0, fx: 0.5, size: 1, full: 1, fov: 52 },
+  about:   { cam: [-0.2, 2.2, 5.4], look: [-0.3, 2.1, -1], lion: [-1.9, 0, -0.6], sink: 0, ry: 0.16, veil: 0.5, blur: 1.4, fx: 0.42, size: 1.16, full: 0, fov: 34 },
+  skills:  { cam: [0, 2.2, 5.4], look: [0, 2.1, 0], lion: [-1.9, 0, -0.4], sink: 0.2, ry: 0.16, veil: 0.42, blur: 1.1, fx: 0.55, size: 1.16, full: 0, fov: 34 },
+  work:    { cam: [0, 2.3, 6], look: [0, 2.1, -2], lion: [-1.9, 0, -0.4], sink: 2.4, ry: 0.16, veil: 0.55, blur: 1.6, fx: 0.62, size: 1.0, full: 0, fov: 34 },
+  contact: { cam: [0.2, 2.2, 5.4], look: [0.1, 2.1, 0], lion: [-1.9, 0, -0.2], sink: 0, ry: 0.16, veil: 0.4, blur: 1.0, fx: 0.4, size: 1.16, full: 0, fov: 34 },
 };
 const SHOTS_M = {
-  hero:    { cam: [0, 2.3, 5.6], look: [0, 2.3, 0], lion: [-0.2, 0, 0], sink: -0.3, ry: 0, veil: 0, blur: 0.12, fx: 0.48, size: 1.12 },
-  about:   { cam: [0, 2.3, 7.7], look: [0, 2.3, -1], lion: [0, 0, -1.3], sink: 2.6, ry: 0, veil: 0.5, blur: 1.4, fx: 0.4, size: 1.0 },
-  skills:  { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [-0.1, 0, -1.3], sink: -0.62, ry: 0.12, veil: 0.42, blur: 1.1, fx: 0.55, size: 1.06 },
-  work:    { cam: [0, 2.3, 7.9], look: [0, 2.3, -2], lion: [0, 0, -1.4], sink: 2.6, ry: 0, veil: 0.55, blur: 1.6, fx: 0.62, size: 1.0 },
-  contact: { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [-0.1, 0, -1.4], sink: -0.95, ry: 0, veil: 0.4, blur: 1.0, fx: 0.45, size: 1.1 },
+  hero:    { ...HERO_M, lion: [0, 0, 0], sink: 0, ry: 0.414, veil: 0, blur: 0, fx: 0.48, size: 1, full: 1, fov: 64 },
+  about:   { cam: [0, 2.3, 7.7], look: [0, 2.3, -1], lion: [0, 0, -1.3], sink: 2.6, ry: 0, veil: 0.5, blur: 1.4, fx: 0.4, size: 1.0, full: 0, fov: 36 },
+  skills:  { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [-0.1, 0, -1.3], sink: -0.62, ry: 0.12, veil: 0.42, blur: 1.1, fx: 0.55, size: 1.06, full: 0, fov: 36 },
+  work:    { cam: [0, 2.3, 7.9], look: [0, 2.3, -2], lion: [0, 0, -1.4], sink: 2.6, ry: 0, veil: 0.55, blur: 1.6, fx: 0.62, size: 1.0, full: 0, fov: 36 },
+  contact: { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [-0.1, 0, -1.4], sink: -0.95, ry: 0, veil: 0.4, blur: 1.0, fx: 0.45, size: 1.1, full: 0, fov: 36 },
 };
 const KEYS = ["hero", "about", "skills", "work", "contact"];
 
@@ -91,17 +96,17 @@ export function initStage(canvas, { reduced, mobile }) {
     const w = KEYS.map((k) => { const c = cover(els[k]); return c * c * (3 - 2 * c); });
     let sum = w.reduce((a, b) => a + b, 0);
     if (sum < 1e-4) { w[w.length - 1] = 1; sum = 1; }        // past the contact (the footer): keep the last shot
-    const out = { cam: [0, 0, 0], look: [0, 0, 0], lion: [0, 0, 0], ry: 0, veil: 0, blur: 0, fx: 0, sink: 0, size: 1 };
+    const out = { cam: [0, 0, 0], look: [0, 0, 0], lion: [0, 0, 0], ry: 0, veil: 0, blur: 0, fx: 0, sink: 0, size: 1, full: 0, fov: 0 };
     out.size = 0;
     KEYS.forEach((k, i) => {
       const s = set[k], f = w[i] / sum;
       for (const p of ["cam", "look", "lion"]) for (let j = 0; j < 3; j++) out[p][j] += s[p][j] * f;
-      for (const p of ["ry", "veil", "blur", "fx", "sink", "size"]) out[p] += s[p] * f;
+      for (const p of ["ry", "veil", "blur", "fx", "sink", "size", "full", "fov"]) out[p] += s[p] * f;
     });
     out.hero = cover(els.hero); out.skills = cover(els.skills);
     return out;
   };
-  const cur = { cam: new THREE.Vector3(...SHOTS.hero.cam), look: new THREE.Vector3(...SHOTS.hero.look), lion: new THREE.Vector3(), ry: 0, veil: 0, blur: 0.12, fx: 0.5, sink: 0, size: 1.22 };
+  const cur = { cam: new THREE.Vector3(...SHOTS.hero.cam), look: new THREE.Vector3(...SHOTS.hero.look), lion: new THREE.Vector3(), ry: 0, veil: 0, blur: 0.12, fx: 0.5, sink: 0, size: 1, full: 1, fov: mobile ? 64 : 52 };
   let first = true;
 
   /* ---------- intro: Kai introduces himself and Kinetix AI, in the studio.
@@ -120,16 +125,15 @@ export function initStage(canvas, { reduced, mobile }) {
     [5.9, 8.6, "We build AI agents and automations that take the busywork off businesses."],
     [8.8, 11.0, "Let me show you around."],
   ];
-  // where he starts (2.6 m in front of the sign and the video wall, between the desks and the screen table)
-  // and where he ends (his place in the hero). Positions come from the studio's plan, in metres.
-  const P1 = fromPlan(-0.5, 6.98).setY(0), P2 = new THREE.Vector3(-0.14, 0, 0);
+  // where he starts (in front of the sign, beside the desks) and where he ends (his mark in the hero).
+  // Positions come from the studio's plan, in metres.
+  const P1 = fromPlan(0.25, 3.2).setY(0), P2 = new THREE.Vector3(0, 0, 0);
   const plan = (x, y, z) => fromPlan(x, y, z).toArray();
-  const WALL = plan(-3.64, 6.1, 3.0);                // between the sign and the video wall
-  // camera shots, [position, look-at] for wide and narrow screens: all of them face the logo wall
+  // camera shots, [position, look-at] for wide and narrow screens: they open on the reference view of the atrium
   const SH = {
-    open:    { d: [plan(6.85, 9.02, 3.0), WALL], m: [plan(6.85, 9.02, 3.2), plan(-3.64, 6.1, 2.8)] },
-    present: { d: [plan(4.1, 8.5, 1.9), plan(-3.0, 6.3, 2.4)], m: [plan(4.6, 8.7, 2.0), plan(-2.0, 6.6, 2.0)] },
-    arrive:  { d: [[0.4, 2.2, 5.6], [0.0, 1.6, 0.0]], m: [[0.25, 2.25, 5.7], [0.0, 1.7, 0.0]] },   // not further back: a pod stands behind
+    open:    { d: [plan(3.4, -3.6, 2.9), plan(-1.6, 8.6, 2.6)], m: [plan(5.6, -3.4, 2.4), plan(-2.6, 6.6, 3.0)] },
+    present: { d: [plan(2.9, 0.2, 1.75), plan(-1.6, 4.6, 2.2)], m: [plan(3.3, -0.6, 1.8), plan(-1.2, 4.4, 2.1)] },
+    arrive:  { d: [HERO_D.cam, HERO_D.look], m: [HERO_M.cam, HERO_M.look] },
   };
   const lampK = (t) => t < 0 ? 0 : t < 0.07 ? 1 : t < 0.13 ? 0.3 : t < 0.19 ? 0.9 : t < 0.24 ? 0.55 : Math.min(1, 0.55 + (t - 0.24) * 3);   // a click and a flicker
   let lampsW = null;                    // the lamps in world space
@@ -153,7 +157,7 @@ export function initStage(canvas, { reduced, mobile }) {
   const yawTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
   const endIntro = () => {
     const d = intro.done; intro = null;
-    room.setDim(1); room.setLamps([]); K.setLight(1); K.setBirth(1); K.setFull(0); K.gesture(null); K.setWalk(0);
+    room.setDim(1); room.setLamps([]); K.setLight(1); K.setBirth(1); K.setFull(cur.full); K.gesture(null); K.setWalk(0);
     lion.userData.introYaw = null; scene.environmentIntensity = 0.45; first = true; d && d();
   };
   const resize = () => {
@@ -176,7 +180,7 @@ export function initStage(canvas, { reduced, mobile }) {
     first = false;
     cur.cam.lerp(v3.set(...S.cam), k); cur.look.lerp(proj.set(...S.look), k);
     prevLion.copy(cur.lion); cur.lion.lerp(v3.set(...S.lion), k);
-    for (const p of ["ry", "veil", "blur", "fx", "sink", "size"]) cur[p] += (S[p] - cur[p]) * k;
+    for (const p of ["ry", "veil", "blur", "fx", "sink", "size", "full", "fov"]) cur[p] += (S[p] - cur[p]) * k;
 
     // the studio is real 3D now, so the pointer moves the view through it, eased so the room drifts rather than jumps
     const kp = 1 - Math.exp(-3 * rawDt);
@@ -185,6 +189,7 @@ export function initStage(canvas, { reduced, mobile }) {
     par.y += ((steer ? pointer.y : 0) - par.y) * kp;
     camera.position.set(cur.cam.x + par.x * PAR_X, cur.cam.y + par.y * PAR_Y, cur.cam.z);
     camera.lookAt(cur.look);
+    if (Math.abs(camera.fov - cur.fov) > 0.01) { camera.fov = cur.fov; camera.updateProjectionMatrix(); }
 
     // the lion walks to its place; the step bob follows how fast it is moving
     lion.position.copy(cur.lion);
@@ -199,6 +204,9 @@ export function initStage(canvas, { reduced, mobile }) {
       proj.project(camera);
       lion.position.y += (target - proj.y) * dist * tan;
     }
+    // in the hero he stands whole on the studio floor
+    if (cur.full > 0.001) lion.position.y = THREE.MathUtils.lerp(lion.position.y, -1.2 - K.feet * cur.size, cur.full);
+    if (!intro) K.setFull(cur.full);
     const speed = prevLion.distanceTo(cur.lion) / Math.max(rawDt, 1e-3);
     K.setWalk(Math.min(1, speed * 0.6));
     const inSkills = S.skills > 0.6;
@@ -280,7 +288,7 @@ export function initStage(canvas, { reduced, mobile }) {
         K.head.getWorldPosition(orbP); const toC = yawTo(orbP, camera.position) - lion.rotation.y;
         K.look(THREE.MathUtils.clamp(toC / 0.6, -1, 1) * (walking ? 0.3 : 1), walking ? -0.1 : 0.05);
       } else {
-        K.setFull(0); K.gesture(null);
+        K.setFull(cur.full); K.gesture(null);
       }
       // the lamps: each one's pool of light on screen
       if (!lampsW || !lampsW.length) lampsW = room.lamps().filter((l) => /^globe/.test(l.name)).map((l) => l.p);
