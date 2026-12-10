@@ -20,7 +20,7 @@ const SHOTS = {
   contact: { cam: [0.2, 2.2, 5.4], look: [0.1, 2.1, 0], lion: [-1.9, 0, -0.2], sink: 0, ry: 0.28, veil: 0.4, blur: 1.0, fx: 0.4 },
 };
 const SHOTS_M = {
-  hero:    { cam: [0, 2.3, 7.0], look: [0, 2.3, 0], lion: [0, 0, 0], sink: -0.8, ry: 0, veil: 0, blur: 0.12, fx: 0.48 },
+  hero:    { cam: [0, 2.3, 5.6], look: [0, 2.3, 0], lion: [-0.14, 0, 0], sink: -0.62, ry: 0, veil: 0, blur: 0.12, fx: 0.48 },
   about:   { cam: [0, 2.3, 7.7], look: [0, 2.3, -1], lion: [0.3, 0, -5], sink: 0, ry: -0.2, veil: 0.5, blur: 1.4, fx: 0.4 },
   skills:  { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [0, 0, -0.5], sink: -0.75, ry: 0.12, veil: 0.42, blur: 1.1, fx: 0.55 },
   work:    { cam: [0, 2.3, 7.9], look: [0, 2.3, -2], lion: [-0.3, 0, -6], sink: 0, ry: 0.2, veil: 0.55, blur: 1.6, fx: 0.62 },

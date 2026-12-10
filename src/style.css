@@ -183,6 +183,9 @@ html.intro-on, html.intro-on body { overflow: hidden; }
   .contact-copy { grid-column: 1; padding-top: 30px; background: linear-gradient(transparent, rgba(243, 237, 226, .94) 18%); }
 }
 @media (max-width: 600px) {
+  .hero { min-height: 520px; }
+  .hero-cta { flex-wrap: nowrap; }
+  .hero-cta .btn { padding: 0 18px; flex: 1 1 auto; white-space: nowrap; }
   .mark span { display: none; }
   .top nav a { padding: 8px 11px; font-size: 14px; }
   .hint { top: 76px; font-size: 13px; }
