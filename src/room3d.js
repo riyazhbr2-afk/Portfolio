@@ -50,7 +50,8 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
 
   /* ---------- the studio ---------- */
   const room = new THREE.Group(); room.position.copy(ROOM_AT); room.rotation.y = ROT; room.scale.setScalar(S); scene.add(room);
-  const chairs = [], swings = [], glows = [];
+  const chairs = [], swings = [], glows = [], decals = [];
+  const ripples = [];                  // clicks: [x, y, age] in screen 0..1
   let plants = null, ready = false;
   const plantU = { uHover: { value: new THREE.Vector3(1e3, 0, 0) }, uAmt: { value: 0 }, uTime: { value: 0 } };
 
@@ -81,6 +82,9 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
           const nm = (o.name in DECALS ? o.name : o.parent?.name) || o.name;
           const alpha = nm === "sign";
           o.material = new THREE.MeshBasicMaterial({ map: decal(nm), transparent: alpha, alphaTest: alpha ? 0.02 : 0, depthWrite: !alpha, color: DECAL_TONE[nm] || "#ffffff" });
+          // screens and the sign brighten under the cursor and flash on a click (their glow then blooms)
+          const tone = new THREE.Color(DECAL_TONE[nm] || "#ffffff");
+          decals.push({ o, m: o.material, tone, k: 0, flash: 0, glowy: nm !== "board1" && nm !== "board0" });
           return;
         }
         const map = byGroup[grp] || o.material.map;
@@ -139,7 +143,7 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
   /* ---------- pointer ---------- */
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), prevNdc = new THREE.Vector2();
   let hasPointer = false, pointerSpeed = 0, frame = 0;
-  const tmp = new THREE.Vector3(), inv = new THREE.Matrix4();
+  const tmp = new THREE.Vector3(), inv = new THREE.Matrix4(), tmpV2 = new THREE.Vector2();
   let hoverChair = null, hoverSwing = null;
 
   function interact(camera, dt) {
@@ -160,6 +164,10 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
     if (hs && hs !== hoverSwing) { hs.vx += (Math.random() - 0.5) * 1.2; hs.vz += 0.6 + Math.random() * 0.4; }
     hoverSwing = hs;
     for (const gl of glows) gl.hot = gl === glows.find((x) => x.o === hs?.o);
+    // the sign and the screens
+    let hd = null;
+    for (const d of decals) if (ray.intersectObject(d.o, false).length) { hd = d; break; }
+    for (const d of decals) d.hot = d === hd;
     // plants: where the ray passes closest to the leaves
     if (plants) {
       const hit = ray.intersectObject(plants, false)[0];
@@ -175,6 +183,10 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
   const scale = mobile ? 0.7 : 0.75;      // the hero shows the studio sharp, so it needs real resolution
   const rtA = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: true });
   const rtB = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
+  // bloom: the brightest parts (sky, screens, light coves, lamps, the sign) glow softly, as a camera sees them
+  const rtG1 = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
+  const rtG2 = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
+  const BLOOM = mobile ? 0.28 : 0.34;
   const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const vs = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }";
   const blurMat = new THREE.ShaderMaterial({
@@ -189,18 +201,55 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
       }`,
     depthTest: false, depthWrite: false,
   });
+  const brightMat = new THREE.ShaderMaterial({
+    uniforms: { tex: { value: null }, texel: { value: new THREE.Vector2() } },
+    vertexShader: vs,
+    fragmentShader: `varying vec2 vUv; uniform sampler2D tex; uniform vec2 texel;
+      void main(){
+        vec3 c = vec3(0.);
+        for (int i = 0; i < 4; i++) { vec2 o = vec2(i == 1 || i == 3 ? 1. : -1., i > 1 ? 1. : -1.) * texel; c += texture2D(tex, vUv + o).rgb; }
+        c *= .25;
+        float l = max(c.r, max(c.g, c.b));
+        float k = smoothstep(.72, 1.15, l);                  // only what is near white or brighter
+        float sat = l - min(c.r, min(c.g, c.b));             // coloured light (screens, the sign, lamps) glows more than white walls
+        gl_FragColor = vec4(c * k * (.55 + sat * 1.6), 1.);
+      }`,
+    depthTest: false, depthWrite: false,
+  });
   const outMat = new THREE.ShaderMaterial({
-    uniforms: { tex: { value: null }, veil: { value: 0 }, ivory: { value: new THREE.Color(ivory) }, dim: { value: 1 }, pool: { value: new THREE.Vector4(0.5, 0.5, 0, 1) },
+    uniforms: { tex: { value: null }, glow: { value: null }, bloom: { value: BLOOM }, cur: { value: new THREE.Vector3(0.5, 0.5, 0) },
+      rip: { value: [new THREE.Vector3(0, 0, 9), new THREE.Vector3(0, 0, 9), new THREE.Vector3(0, 0, 9), new THREE.Vector3(0, 0, 9)] }, time: { value: 0 }, veil: { value: 0 }, ivory: { value: new THREE.Color(ivory) }, dim: { value: 1 }, pool: { value: new THREE.Vector4(0.5, 0.5, 0, 1) },
       lamps: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, asp: { value: 1 } },
     vertexShader: vs,
     fragmentShader: `varying vec2 vUv; uniform sampler2D tex; uniform float veil; uniform vec3 ivory;
+      uniform sampler2D glow; uniform float bloom, time;
+      uniform vec3 cur;                          // the cursor (x, y in 0..1, strength): a soft warm light that follows it
+      uniform vec3 rip[4];                       // clicks: (x, y, age in seconds), a ring of light that runs out across the room
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       uniform float dim; uniform vec4 pool;      // intro: how lit the room is, and a pool of light (x, y, radius, aspect)
       uniform vec4 lamps[3]; uniform float asp;  // intro: the pendant lamps' pools (x, y, radius, strength)
       vec3 toSRGB(vec3 c){ c = clamp(c, 0., 1.); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
       void main(){
-        vec3 c = toSRGB(texture2D(tex, vUv).rgb);
+        vec3 lin = texture2D(tex, vUv).rgb + texture2D(glow, vUv).rgb * bloom;
+        vec3 c = toSRGB(lin);
+        // a photographic finish: a gentle S-curve, slightly cool shadows, warm highlights
+        c = c * c * (3. - 2. * c) * .35 + c * .65;
+        c = mix(c * vec3(.97, .99, 1.02), c * vec3(1.02, 1., .97), smoothstep(.3, .9, dot(c, vec3(.3333))));
         float v = smoothstep(1.3, .4, length((vUv - .5) * vec2(1.2, 1.)));   // a soft lens vignette
-        c *= mix(.86, 1., v);
+        c *= mix(.84, 1., v);
+        // the cursor's light and the click ripples
+        vec2 a = vec2(asp, 1.);
+        float dc = length((vUv - cur.xy) * a);
+        c += vec3(1., .62, .3) * cur.z * .07 * exp(-dc * dc / .018);
+        for (int i = 0; i < 4; i++) {
+          vec3 r = rip[i];
+          if (r.z < 1.6) {
+            float d = length((vUv - r.xy) * a), R = r.z * .55, fade = (1. - r.z / 1.6);
+            float ring = exp(-pow((d - R) / .018, 2.)) * fade * fade;
+            c += vec3(1., .55, .2) * ring * .22 + vec3(1., .7, .4) * exp(-d * d / .002) * max(0., 1. - r.z * 4.) * .25;
+          }
+        }
+        c += (hash(vUv * 917. + time) - .5) * .012;          // a whisper of film grain, so flat walls aren't banded
         if (dim < .999) {
           float d = length((vUv - pool.xy) * vec2(pool.w, 1.));
           float lit = max(dim, (1. - smoothstep(pool.z * .3, pool.z, d)) * step(.001, pool.z));
@@ -258,11 +307,23 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
     setDim(level, x = 0.5, y = 0.5, radius = 0) { outMat.uniforms.dim.value = level; outMat.uniforms.pool.value.set(x, y, radius, w0 / Math.max(1, h0)); outMat.uniforms.asp.value = w0 / Math.max(1, h0); },
     // intro: the pendant lamps' pools of light, as [x, y, radius, strength] in screen 0..1
     setLamps(list) { outMat.uniforms.lamps.value.forEach((v, i) => { const l = list[i]; l ? v.set(l[0], l[1], l[2], l[3]) : v.set(0, 0, 0, 0); }); },
+    // a click or tap at (x, y) in -1..1: a ripple of light, and whatever is under it reacts
+    click(cam, x, y) {
+      if (reduced) return;
+      ripples.push([(x + 1) / 2, (y + 1) / 2, 0]); if (ripples.length > 4) ripples.shift();
+      if (!ready) return;
+      cam.updateMatrixWorld(); ray.setFromCamera(tmpV2.set(x, y), cam);
+      for (const c of chairs) if (ray.intersectObject(c.o, true).length) { c.v += (Math.random() < 0.5 ? -1 : 1) * 9; return; }
+      for (const sw of swings) if (ray.intersectObject(sw.o, true).length) { sw.vx += (Math.random() - 0.5) * 2.4; sw.vz += 1.4; const g = glows.find((q) => q.o === sw.o); if (g) g.k = 1.6; return; }
+      for (const d of decals) if (ray.intersectObject(d.o, false).length) { d.flash = 1; return; }
+      if (plants) { const hit = ray.intersectObject(plants, false)[0]; if (hit) { inv.copy(plants.matrixWorld).invert(); plantU.uHover.value.copy(tmp.copy(hit.point).applyMatrix4(inv)); plantU.uAmt.value = 1.6; } }
+    },
     pointer(x, y, has) { ndc.set(x, y); if (!hasPointer && has) prevNdc.set(x, y); hasPointer = has; },
     resize(w, h) {
       const bw = Math.max(2, Math.round(w * scale)), bh = Math.max(2, Math.round(h * scale));
       if (bw === w0 && bh === h0) return; w0 = bw; h0 = bh;
       rtA.setSize(bw, bh); rtB.setSize(bw, bh);
+      rtG1.setSize(Math.max(2, bw >> 2), Math.max(2, bh >> 2)); rtG2.setSize(Math.max(2, bw >> 2), Math.max(2, bh >> 2));
     },
     update(t, dt, reduced) {
       if (!reduced || t < 0.1) {
@@ -298,6 +359,13 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
         const c = 1 + gl.k * 0.9;
         gl.o.traverse((m) => { if (m.isMesh) m.material.color.setRGB(c, c * 0.97, c * 0.92); });
       }
+      // the sign and the screens: brighter under the pointer, a flash on a click (values over 1 bloom)
+      for (const d of decals) {
+        d.k += ((d.hot ? 1 : 0) - d.k) * (1 - Math.exp(-6 * dt));
+        d.flash = Math.max(0, d.flash - dt * 1.4);
+        const b = 1 + (d.glowy ? 0.22 : 0.06) * d.k + (d.glowy ? 0.7 : 0.15) * d.flash * d.flash;
+        d.m.color.copy(d.tone).multiplyScalar(b);
+      }
     },
     // draw the (blurred) room to the screen; the caller then draws the sharp lion on top
     render(mainCamera, veil, blur = 1, frameX = 0.5, dt = 0.016) {
@@ -314,6 +382,17 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
       interact(camera, dt);
       const prevTone = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
       renderer.setRenderTarget(rtA); renderer.clear(); renderer.render(scene, camera);
+      // bloom from the room (before the background blur, so it doesn't smear with it)
+      quad.material = brightMat; brightMat.uniforms.tex.value = rtA.texture; brightMat.uniforms.texel.value.set(1 / w0, 1 / h0);
+      renderer.setRenderTarget(rtG1); renderer.render(quadScene, quadCam);
+      quad.material = blurMat;
+      for (let pass = 0; pass < 2; pass++) {
+        const gw = rtG1.width, gh = rtG1.height, sp = pass ? 1.6 : 2.6;
+        blurMat.uniforms.tex.value = rtG1.texture; blurMat.uniforms.dir.value.set(sp / gw, 0);
+        renderer.setRenderTarget(rtG2); renderer.render(quadScene, quadCam);
+        blurMat.uniforms.tex.value = rtG2.texture; blurMat.uniforms.dir.value.set(0, sp / gh);
+        renderer.setRenderTarget(rtG1); renderer.render(quadScene, quadCam);
+      }
       if (blur > 0.02) {
         quad.material = blurMat;
         for (let pass = 0; pass < 2; pass++) {
@@ -324,6 +403,12 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
           renderer.setRenderTarget(rtA); renderer.render(quadScene, quadCam);
         }
       }
+      for (const r of ripples) r[2] += dt;
+      while (ripples.length && ripples[0][2] > 1.6) ripples.shift();
+      outMat.uniforms.rip.value.forEach((v, i) => { const r = ripples[ripples.length - 1 - i]; r ? v.set(r[0], r[1], r[2]) : v.set(0, 0, 9); });
+      outMat.uniforms.cur.value.set((ndc.x + 1) / 2, (ndc.y + 1) / 2, hasPointer && !reduced ? Math.min(1, 0.55 + pointerSpeed * 0.3) : 0);
+      outMat.uniforms.time.value = (outMat.uniforms.time.value + dt) % 100;
+      outMat.uniforms.glow.value = rtG1.texture;
       renderer.setRenderTarget(null);
       quad.material = outMat; outMat.uniforms.tex.value = rtA.texture; outMat.uniforms.veil.value = veil;
       renderer.render(quadScene, quadCam);

@@ -1,4 +1,5 @@
 import gsap from "gsap";
+import { initCursor } from "./cursor.js";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import { initStage } from "./stage.js";
@@ -56,6 +57,13 @@ if (reduced) root.classList.add("rm");
 
 /* ---------- 3D stage ---------- */
 const stage = initStage($("#stage"), { reduced, mobile });
+// if the phone runs out of graphics memory and drops the 3D, show the still picture of Kai in the studio instead
+$("#stage").addEventListener("webglcontextlost", () => {
+  root.classList.add("no3d"); root.classList.remove("intro-on");
+  const intro = document.querySelector("#intro"); if (intro) intro.remove();
+  document.querySelectorAll(".hidden-bld").forEach((el) => el.classList.remove("hidden-bld", "bld"));
+  if (lenis) lenis.start();
+});
 if (!stage) root.classList.add("no3d");
 else {
   root.classList.add("has3d");
@@ -261,3 +269,4 @@ if (!reduced) {
 }
 
 initChat();   // "Ask Kai": appears only where the page can ask Claude
+initCursor({ reduced });

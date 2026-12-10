@@ -150,7 +150,9 @@ export function createKai(base = "img/") {
   // weights of the clips, eased toward their targets
   const W = { idle: 1, walk: 0, talk: 0, presentL: 0, presentR: 0, wave: 0 };
   const st = { by: 0, yaw: 0, pitch: 0, happy: 0, hop: 0, t: 0, walk: 0, skill: 4, morph: 0, morphT: 0, side: 1, talk: 0, birth: 1,
-               present: 0, presentLeft: 0, cycle: 0, waveT: 0, full: 0, act: null, actW: 0 };
+               present: 0, presentLeft: 0, cycle: 0, waveT: 0, full: 0, act: null, actW: 0,
+               oHover: 0, oHoverT: 0, oKick: 0, olx: 0, oly: 0, olxT: 0, olyT: 0 };
+  const orbW = new THREE.Vector3(), orbTmp = new THREE.Vector3();
   kai.userData = {
     head, ready, cutHeight: 0,
     // 0 = the orb beside him (landing page), 1 = the orb has gone into his hand and he talks with his hands
@@ -179,6 +181,16 @@ export function createKai(base = "img/") {
     // intro: 0 = only the orb lights him, 1 = the room's light
     setLight(l) { hemi.intensity = 1.3 * l; key.intensity = 2.0 * l; rim.intensity = 1.6 * l; fill.intensity = 0.6 * l; },
     orbWorld(v) { return orb.getWorldPosition(v); },
+    // the orb and the cursor: (dx, dy) is the pointer's offset from the orb on screen (-2..2); it leans toward it
+    orbLean(dx, dy, over) { st.olxT = THREE.MathUtils.clamp(dx, -1, 1); st.olyT = THREE.MathUtils.clamp(dy, -1, 1); st.oHoverT = over ? 1 : 0; },
+    // is the ray within reach of the orb (its glow counts)?
+    orbHit(ray) {
+      if (!orb.visible || st.morph > 0.3) return false;
+      orb.getWorldPosition(orbW); const r = R0 * 1.3 * kai.scale.x;
+      return ray.ray.distanceSqToPoint(orbW) < r * r;
+    },
+    // a click on the orb: it spins up, flares and pops
+    orbPoke() { st.oKick = 1; },
     // the height of his feet below the group's origin, in world units (the intro stands him on the floor)
     feet: (FEET - CUT) * S,
     hit(ray) {
@@ -198,6 +210,8 @@ export function createKai(base = "img/") {
       if (st.hop > 0) st.hop = Math.max(0, st.hop - dt * 1.4);
       st.walk = damp(st.walk, st.walkT ?? 0, 6, realDt);
       st.happy = damp(st.happy, st.happyT ? 1 : 0, 8, dt);
+      st.oHover = damp(st.oHover, st.oHoverT, 8, realDt); st.oKick = Math.max(0, st.oKick - realDt * 0.9);
+      st.olx = damp(st.olx, reduced ? 0 : st.olxT, 4, realDt); st.oly = damp(st.oly, reduced ? 0 : st.olyT, 4, realDt);
       // ---- the orb goes into his hand; he talks with his hands ----
       st.morph = reduced ? st.morphT : damp(st.morph, st.morphT, 3.2, realDt);
       const m = st.morph;
@@ -246,20 +260,24 @@ export function createKai(base = "img/") {
       else hand.set(0.31 * S, (-0.29 - CUT) * S, 0.14 * S);
       // the orb's resting place beside him, bobbing
       rest.set(ORB_AT[0] * (st.narrow ? 0.4 / 0.56 : 1), ORB_AT[1] + (reduced ? 0 : Math.sin(t * 2) * 0.025) + hop, ORB_AT[2]);
+      // it leans a little toward the cursor, more when the cursor is on it, and bounces when clicked
+      const pull = 0.035 + st.oHover * 0.05;
+      rest.x += st.olx * pull * S; rest.y += st.oly * pull * S + Math.sin(st.oKick * Math.PI) * 0.06 * S; rest.z += st.oHover * 0.06 * S;
       const fly = ss(0, 0.5, m);                           // flies to his hand with a little arc...
       orb.position.lerpVectors(rest, hand, fly); orb.position.y += Math.sin(fly * Math.PI) * 0.18;
       const gone = 1 - (1 - ss(0.35, 0.6, m)) * st.birth;   // ...and goes out in his palm (or is not born yet)
       orb.visible = gone < 0.999;
-      globe.scale.setScalar(THREE.MathUtils.lerp(1.0, 0.3, fly) * (1 - gone) * (0.4 + 0.6 * ss(0, 0.8, st.birth)));
+      const pop = 1 + st.oHover * 0.12 + Math.sin(Math.min(1, st.oKick * 1.4) * Math.PI) * 0.22;
+      globe.scale.setScalar(THREE.MathUtils.lerp(1.0, 0.3, fly) * (1 - gone) * (0.4 + 0.6 * ss(0, 0.8, st.birth)) * pop);
       const globeOp = (1 - ss(0.25, 0.55, m)) * ss(0.25, 0.9, st.birth);
       for (const mt of lineMats) mt.opacity = (mt.isPointsMaterial ? 1 : 0.9) * globeOp;
       globe.visible = globeOp > 0.01;
       const spark = st.birth < 1 ? Math.sin(ss(0, 0.7, st.birth) * Math.PI) : 0;   // a bright spark as the orb is born
       core.visible = (m > 0.2 || spark > 0.01) && gone < 1; core.scale.setScalar(Math.max(ss(0.2, 0.4, m), spark * 1.4) * (1 - gone));
-      if (!reduced) { const spin = 0.5 + st.happy * 1.5 + fly * 6; shell.rotation.y += dt * spin; nodes.rotation.y = shell.rotation.y; shell.rotation.x = Math.sin(t * 0.4) * 0.3; nodes.rotation.x = shell.rotation.x; swirl.rotation.z += dt * 0.6; }
+      if (!reduced) { const spin = 0.5 + st.happy * 1.5 + fly * 6 + st.oHover * 2.2 + st.oKick * 14; shell.rotation.y += dt * spin; nodes.rotation.y = shell.rotation.y; shell.rotation.x = Math.sin(t * 0.4) * 0.3 - st.oly * 0.5; nodes.rotation.x = shell.rotation.x; globe.rotation.z = -st.olx * 0.35; swirl.rotation.z += dt * 0.6; }
       // the glow: breathes, flares on hover and clicks, and dies away in his hand
       { const pulse = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(t * 2.4);
-        const lift = 0.75 + 0.25 * pulse + st.happy * 0.35 + (st.hop > 0 ? 0.4 * st.hop : 0) + spark * 0.8;
+        const lift = 0.75 + 0.25 * pulse + st.happy * 0.35 + (st.hop > 0 ? 0.4 * st.hop : 0) + spark * 0.8 + st.oHover * 0.55 + st.oKick * 1.2;
         const gl = THREE.MathUtils.lerp(1, 0.32, fly) * (1 - gone);
         haloIn.material.opacity = 0.22 * lift; halo.material.opacity = 0.45 * lift; wide.material.opacity = 0.6 * lift * (1 - 0.5 * m);   // a soft glow; the struts and bars stay crisp
         haloIn.scale.setScalar(R0 * 1.6 * gl);

@@ -2,7 +2,8 @@ import * as THREE from "three";
 
 // Floating 3D objects around Kai on the landing page, one for each thing Kinetix builds:
 // gears (operations automation), a chat bubble (AI agents), a funnel (lead capture),
-// a lightning bolt (triggered workflows) and a pipeline board (the CRM).
+// a lightning bolt (triggered workflows), a pipeline board (the CRM), an envelope (email automation),
+// a bar chart (reports), a calendar (bookings) and a chip (the AI models).
 // They bob, lean toward the cursor, light up and show their name on hover, and play
 // their own little animation on click. Positions are in Kai's own space, so they move with him.
 
@@ -87,6 +88,52 @@ export function createFloaters() {
     return { lead };
   }, { d: [1.6, 2.05, -0.1], m: null });
 
+  // envelope with a letter sliding out: email automation
+  add("mail", "Email automation", (b) => {
+    const env = new THREE.Mesh(ext(roundRect(0.34, 0.22, 0.03), 0.03, 0.008), ivory); b.add(env);
+    const flapS = new THREE.Shape(); flapS.moveTo(-0.17, 0.11); flapS.lineTo(0, -0.01); flapS.lineTo(0.17, 0.11); flapS.lineTo(-0.17, 0.11);
+    const flap = new THREE.Mesh(ext(flapS, 0.008, 0.004), orange); flap.position.z = 0.028; b.add(flap);
+    const letter = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.006), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.6 }));
+    letter.position.z = -0.005; b.add(letter);
+    for (let i = 0; i < 3; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.16 - i * 0.03, 0.012, 0.002), ink); l.position.set(-0.03, 0.04 - i * 0.03, 0.004); letter.add(l); }
+    return { letter, flap };
+  }, { d: [1.85, 1.15, 0.05], m: [0.72, 1.55, 0.25] });
+
+  // bar chart that grows: reports and growth
+  add("chart", "Reports and growth", (b) => {
+    const base = new THREE.Mesh(ext(roundRect(0.36, 0.05, 0.02), 0.06, 0.006), ink); base.position.y = -0.13; b.add(base);
+    const bars = [0.1, 0.16, 0.13, 0.24].map((h, i) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.055, 1, 0.055), i === 3 ? orange : ivory);
+      m.position.set(-0.12 + i * 0.08, -0.105, 0); m.userData.h = h; b.add(m); return m;
+    });
+    const arrowS = new THREE.Shape(); arrowS.moveTo(0, 0.05); arrowS.lineTo(0.04, 0); arrowS.lineTo(-0.04, 0); arrowS.lineTo(0, 0.05);
+    const arrow = new THREE.Mesh(ext(arrowS, 0.02, 0.004), orange); b.add(arrow);
+    return { bars, arrow };
+  }, { d: [-1.95, 2.75, -0.2], m: null });
+
+  // calendar page that flips: bookings and scheduling
+  add("calendar", "Bookings", (b) => {
+    const back = new THREE.Mesh(ext(roundRect(0.28, 0.3, 0.035), 0.03, 0.008), ivory); b.add(back);
+    const top = new THREE.Mesh(ext(roundRect(0.28, 0.08, 0.03), 0.034, 0.006), orange); top.position.set(0, 0.11, 0.004); b.add(top);
+    const page = new THREE.Group(); page.position.set(0, 0.07, 0.022); b.add(page);
+    const sheet = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.004), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.7 })); sheet.position.y = -0.09; page.add(sheet);
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { const d = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.003), r === 1 && c === 2 ? orange : ink); d.position.set(-0.075 + c * 0.05, -0.04 - r * 0.05, 0.003); page.add(d); }
+    for (const x of [-0.07, 0.07]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.005, 8, 16), ink); ring.position.set(x, 0.15, 0.02); b.add(ring); }
+    return { page };
+  }, { d: [2.05, 2.9, -0.25], m: null });
+
+  // a chip with a pulsing core: the AI models underneath
+  add("chip", "AI models", (b) => {
+    const die = new THREE.Mesh(ext(roundRect(0.22, 0.22, 0.03), 0.04, 0.008), ink); b.add(die);
+    const core = new THREE.Mesh(ext(roundRect(0.1, 0.1, 0.02), 0.02, 0.004), orange.clone()); core.position.z = 0.03; b.add(core);
+    const pinG = new THREE.BoxGeometry(0.018, 0.05, 0.012);
+    for (let side = 0; side < 4; side++) for (let i = 0; i < 4; i++) {
+      const pin = new THREE.Mesh(pinG, ivory), a = side * Math.PI / 2, o = -0.06 + i * 0.04;
+      pin.position.set(Math.cos(a) * 0.13 - Math.sin(a) * o, Math.sin(a) * 0.13 + Math.cos(a) * o, 0); pin.rotation.z = a + Math.PI / 2; b.add(pin);
+    }
+    return { core };
+  }, { d: [1.3, 0.55, 0.35], m: [-0.72, 0.95, 0.3] });
+
   // the name shown on hover
   const tip = document.createElement("div"); tip.className = "float-tip"; tip.setAttribute("aria-hidden", "true"); document.body.append(tip);
 
@@ -121,7 +168,7 @@ export function createFloaters() {
         // drift a little away from the cursor's side, and lift toward the viewer on hover
         it.root.position.set(place[0] - px * 0.06, place[1] + bob - py * 0.04, place[2] + it.hover * 0.12);
         const pop = it.show * (1 + it.hover * 0.14 + Math.sin(it.kick * Math.PI) * 0.12);
-        it.root.scale.setScalar(Math.max(0.001, pop * (narrow ? 0.85 : 1)));
+        it.root.scale.setScalar(Math.max(0.001, pop * (narrow ? 0.9 : 1.2)));
         // lean toward the cursor
         const sway = reduced ? 0 : Math.sin(t * 0.6 + it.phase) * 0.12;
         it.body.rotation.y += ((px * 0.5 + sway - 0.25 * Math.sign(place[0])) - it.body.rotation.y) * Math.min(1, dt * 3);
@@ -133,6 +180,10 @@ export function createFloaters() {
         if (it.key === "bubble") p.dots.forEach((d, j) => { d.position.y = 0.02 + (sp ? Math.max(0, Math.sin(t * (4 + k * 8) - j * 0.9)) * 0.03 : 0); });
         if (it.key === "funnel") p.leads.forEach((l, j) => { const u = sp ? ((t * (0.35 + it.hover * 0.4 + k) + j / 3) % 1) : 0.5; l.position.set(Math.cos(j * 2.1 + t) * 0.09 * (1 - u), 0.22 - u * 0.48, Math.sin(j * 2.1 + t) * 0.09 * (1 - u)); l.visible = u < 0.95; });
         if (it.key === "bolt") { p.bolt.material.emissiveIntensity = 0.9 + it.hover * 0.8 + (k > 0 ? Math.abs(Math.sin(k * 30)) * 2 : 0); p.bolt.rotation.y = k * Math.PI * 2; }
+        if (it.key === "mail") { const u = sp ? (Math.sin(t * (1.2 + it.hover * 1.5) + it.phase) * 0.5 + 0.5) : 0.3; p.letter.position.y = 0.02 + u * 0.06 + k * 0.12; p.flap.rotation.x = -u * 0.6 - k * 1.5; }
+        if (it.key === "chart") { p.bars.forEach((m, j) => { const g = sp ? 0.75 + 0.25 * Math.sin(t * (1.4 + it.hover * 2) + j * 0.8) + k * 0.6 : 1; const h = m.userData.h * g; m.scale.y = h; m.position.y = -0.105 + h / 2; }); p.arrow.position.set(0.12, -0.105 + p.bars[3].scale.y + 0.02, 0); }
+        if (it.key === "calendar") { p.page.rotation.x = sp ? -Math.max(0, Math.sin(Math.min(1, k * 1.2) * Math.PI)) * 2.6 - it.hover * 0.25 : 0; }
+        if (it.key === "chip") { p.core.material.emissiveIntensity = 0.8 + (sp ? Math.sin(t * 3 + it.phase) * 0.3 : 0) + it.hover * 0.9 + k * 2.5; p.core.rotation.z = k * Math.PI; }
         if (it.key === "pipeline") { const u = sp ? ((t * (0.25 + it.hover * 0.3 + k * 2)) % 3) : 2; const col = Math.min(2, Math.floor(u)), f = ss(0, 0.35, u - col); p.lead.position.set(-0.13 + (col + (col < 2 ? f : 0)) * 0.13, -0.11, 0.03 + Math.sin(f * Math.PI) * 0.04); }
       });
       if (hovered && camera) {

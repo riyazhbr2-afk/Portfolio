@@ -78,7 +78,9 @@ export function initStage(canvas, { reduced, mobile }) {
   window.addEventListener("click", (e) => {
     if (isUI(e.target)) return;
     ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+    room.click(camera, ndc.x, ndc.y);                  // every click sends a ripple of light through the studio
     const f = F.pick(ray); if (f) { F.click(f); return; }
+    if (K.orbHit(ray)) { K.orbPoke(); return; }
     if (K.hit(ray)) { K.wave(); K.setHappy(true); setTimeout(() => K.setHappy(hoverKai), 1600); }
   });
 
@@ -316,7 +318,12 @@ export function initStage(canvas, { reduced, mobile }) {
       ndc.set(pointer.x, pointer.y); ray.setFromCamera(ndc, camera);
       const f = F.pick(ray);
       if (f !== hoverFloat) { hoverFloat = f; F.hover(f); }
-      const h = !f && K.hit(ray);
+      // the orb leans toward the cursor, and lights up when the cursor is on it
+      const onOrb = !f && K.orbHit(ray);
+      K.orbWorld(orbP); proj.copy(orbP).project(camera);
+      K.orbLean((pointer.x - proj.x) * 1.6, (pointer.y - proj.y) * 1.6, onOrb);
+      document.body.classList.toggle("orb-hover", onOrb);
+      const h = !f && !onOrb && K.hit(ray);
       if (h !== hoverKai) { hoverKai = h; K.setHappy(h); document.body.classList.toggle("kai-hover", h); }
     }
 
