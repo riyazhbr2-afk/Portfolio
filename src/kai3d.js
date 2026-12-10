@@ -24,7 +24,6 @@ const ELBOW = [0.32, 0.03, 0.07];   // left elbow (viewer's right); the right on
 const SHOULDER = [0.27, 0.26, 0.0];
 const WRIST = [0.31, -0.17, 0.12];
 const HAND = [0.31, -0.29, 0.14];   // the middle of his left hand
-const CUFF = [0.31, -0.205, 0.12];  // where his left sleeve ends: the open paw grows from here
 
 const SHADER_HEAD = /* glsl */ `
   uniform float kYaw, kPitch, kRoll, kBody, kBreath;
@@ -39,7 +38,6 @@ const SHADER_HEAD = /* glsl */ `
   // the arms: x = forearm raised forward at the elbow, y = forearm swung out to the side,
   // z = whole arm forward at the shoulder, w = the hand turned palm-up at the wrist
   uniform vec4 kArmL, kArmR;
-  uniform float kOpen;   // 0 = his left fist, 1 = the fist tucked away (the open paw model shows instead)
   uniform vec3 kElbow, kShoulder, kWrist;
   // which points are arm. Below the armpits each arm (with its hand) is its own piece of the mesh,
   // labelled in the model (_arm: +1 his left, -1 his right), so the jacket beside it never bends
@@ -89,7 +87,7 @@ export function createKai(base = "img/") {
   const kai = new THREE.Group(); kai.name = "kai";
   const uni = {
     kYaw: { value: 0 }, kPitch: { value: 0 }, kRoll: { value: 0 }, kBody: { value: 0 }, kBreath: { value: 0 },
-    kArmL: { value: new THREE.Vector4() }, kArmR: { value: new THREE.Vector4() }, kOpen: { value: 0 },
+    kArmL: { value: new THREE.Vector4() }, kArmR: { value: new THREE.Vector4() },
     kElbow: { value: new THREE.Vector3(...ELBOW) }, kShoulder: { value: new THREE.Vector3(...SHOULDER) }, kWrist: { value: new THREE.Vector3(...WRIST) },
     kPivot: { value: new THREE.Vector3(...PIVOT) }, kSpine: { value: new THREE.Vector3(...SPINE) },
   };
@@ -113,7 +111,6 @@ export function createKai(base = "img/") {
         .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>
           objectNormal = kRotY(kBody * kBodyW(position)) * (kHeadR(position) * (kArmN(position) * objectNormal));`)
         .replace("#include <begin_vertex>", `#include <begin_vertex>
-          transformed = mix(transformed, vec3(${HAND.join(", ")}) + vec3(0.0, 0.07, -0.02), kOpen * step(0.5, _arm) * smoothstep(-0.2, -0.23, transformed.y));
           transformed = kArmPos(transformed);
           kModelY = transformed.y;
           transformed = kHeadR(position) * (transformed - kPivot) + kPivot;
@@ -135,12 +132,6 @@ export function createKai(base = "img/") {
     mesh.frustumCulled = false;
     mesh.position.set(0, 0, 0); mesh.rotation.set(0, 0, 0); mesh.scale.set(1, 1, 1);
     rig.add(mesh);
-  }).catch(() => {});
-  // his open left paw (sculpted in Blender): shown, palm up toward the viewer, when he raises that hand
-  const paw = new THREE.Group(); paw.visible = false; kai.add(paw);
-  new GLTFLoader().setDRACOLoader(draco).loadAsync(base + "kai/paw.gltf.json").then((g) => {
-    g.scene.traverse((o) => { if (o.isMesh) { o.material.envMapIntensity = 0.55; o.frustumCulled = false; } });
-    paw.add(g.scene); paw.userData.ready = true;
   }).catch(() => {});
 
   /* ---------- light: the sunset is behind him to the right, the room is warm ---------- */
@@ -203,9 +194,6 @@ export function createKai(base = "img/") {
   const orbLight = new THREE.PointLight("#ff8a2a", 2.4, 3.2, 1.4); orb.add(orbLight);
 
   const rest = new THREE.Vector3(), hand = new THREE.Vector3(), aim = new THREE.Vector3(), above = new THREE.Vector3();
-  const cuff = new THREE.Vector3(), pawTop = new THREE.Vector3(), pX = new THREE.Vector3(), pY = new THREE.Vector3(), pZ = new THREE.Vector3(), sc3 = new THREE.Vector3();
-  const qa = new THREE.Quaternion(), PAW_ROLL0 = -1.5, PAW_TIP = 0.85;   // wrist roll at the start, finger tip-forward at the end (radians)
-  const UP = new THREE.Vector3(0, 1, 0), PALM = new THREE.Vector3(0.12, 0.45, 1).normalize();
   const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0), AZ = new THREE.Vector3(0, 0, 1);
   // a point of one arm run through the same bends as the shader (hand and forearm: full weights)
   const armPoint = (out, p, side, a) => {
@@ -226,8 +214,6 @@ export function createKai(base = "img/") {
     { near: [0.85, 0.15, 0.05, 0.3], far: [1.6, 0.3, 0.3, 0.7] },     // explaining with the other hand
     { near: [1.15, 0.25, 0.12, 0.5], far: [1.05, 0.2, 0.1, 0.4] },    // relaxed, between points
   ];
-// intro: his left paw lifted, palm up, to present the orb as it forms
-const RAISE = new THREE.Vector4(1.65, 0.75, 0.4, 0.8);
   const ORDER = [0, 1, 4, 2, 3, 1, 0, 4, 2];
   const armL = new THREE.Vector4(), armR = new THREE.Vector4(), tgtL = new THREE.Vector4(), tgtR = new THREE.Vector4();
   const ss = (a, b, x) => { const u = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
@@ -238,7 +224,7 @@ const RAISE = new THREE.Vector4(1.65, 0.75, 0.4, 0.8);
   const torso = new THREE.Box3(new THREE.Vector3(-0.38, -0.4, -0.27), new THREE.Vector3(0.38, 0.5, 0.15));
 
   /* ---------- behaviour ---------- */
-  const st = { by: 0, yaw: 0, pitch: 0, happy: 0, hop: 0, t: 0, walk: 0, skill: 4, target: null, morph: 0, morphT: 0, pose: 4, poseI: 0, poseLeft: 0, side: 1, talk: 0, birth: 1, raise: null };
+  const st = { by: 0, yaw: 0, pitch: 0, happy: 0, hop: 0, t: 0, walk: 0, skill: 4, target: null, morph: 0, morphT: 0, pose: 4, poseI: 0, poseLeft: 0, side: 1, talk: 0, birth: 1 };
   const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
   kai.userData = {
     head, ready, cutHeight: 0,
@@ -249,9 +235,8 @@ const RAISE = new THREE.Vector4(1.65, 0.75, 0.4, 0.8);
     look(x, y) { st.tx = x; st.ty = y; },
     setHappy(v) { st.happyT = v; },
     wave() { st.hop = 1; },
-    // intro: 0 = no orb yet, 1 = the orb is fully formed; raise: 0..1 lifts his left paw to present it
-    // (null = his usual pose: paw up with the orb over it on the landing page, lowered once he talks)
-    setBirth(b, raise = null) { st.birth = b; st.raise = raise; },
+    // intro: 0 = no orb yet, 1 = the orb is fully formed
+    setBirth(b) { st.birth = b; },
     setMode(o) {
       if (!mat) return;
       const t = o < 0.999; if (mat.transparent !== t) { mat.transparent = t; mat.needsUpdate = true; }
@@ -316,9 +301,6 @@ const RAISE = new THREE.Vector4(1.65, 0.75, 0.4, 0.8);
         far.x += beat(2.1) * 0.06; far.y += beat(0.7) * 0.03;
       }
       tgtL.multiplyScalar(g); tgtR.multiplyScalar(g);
-      // on the landing page his left paw is raised, palm up, with the orb hovering over it
-      const raise = window.__kaiRaise ?? st.raise ?? (1 - ss(0.05, 0.4, m));   // __kaiRaise: test hook
-      if (raise > 0) tgtL.lerp(RAISE, raise);
       const k = reduced ? 1e3 : 3.2;
       armL.lerp(tgtL, 1 - Math.exp(-k * realDt)); armR.lerp(tgtR, 1 - Math.exp(-k * realDt));
       uni.kArmL.value.copy(armL); uni.kArmR.value.copy(armR);
@@ -334,37 +316,11 @@ const RAISE = new THREE.Vector4(1.65, 0.75, 0.4, 0.8);
         out.multiplyScalar(S); out.y += rig.position.y; return out;
       };
       toKai(hand, HAND);
-      // his paw opens as the hand comes up: the fist tucks away and the open paw takes its place
-      const open = paw.userData.ready ? ss(0.55, 1, raise) : 0;
-      uni.kOpen.value = open;
-      paw.visible = open > 0.01;
-      if (paw.visible) {
-        toKai(cuff, CUFF);
-        pY.copy(hand).sub(cuff).normalize().lerp(UP, 0.65).normalize();        // fingers: up along the forearm
-        pZ.copy(PALM); pZ.addScaledVector(pY, -pZ.dot(pY)).normalize();       // palm: toward the viewer, a little up
-        pX.crossVectors(pY, pZ);
-        // the wrist turns as it opens, as in the intro film: the palm starts facing his body,
-        // rolls outward to face up, and the fingers tip forward so the orb can sit on it
-        const turn = ss(0.55, 1, raise);
-        const roll = (1 - turn) * PAW_ROLL0 + (reduced ? 0 : Math.sin(t * 0.9) * 0.05 * turn);
-        const tip = turn * PAW_TIP;
-        if (roll) { qa.setFromAxisAngle(pY, roll); pX.applyQuaternion(qa); pZ.applyQuaternion(qa); }
-        if (tip) { qa.setFromAxisAngle(pX, tip); pY.applyQuaternion(qa); pZ.applyQuaternion(qa); }
-        paw.matrix.makeBasis(pX, pY, pZ).scale(sc3.setScalar(S * 1.12 * (0.45 + 0.55 * open)));
-        paw.matrix.setPosition(cuff.x - pY.x * 0.06 * S, cuff.y - pY.y * 0.06 * S, cuff.z - pY.z * 0.06 * S);   // the wrist sits inside the sleeve
-        paw.matrixAutoUpdate = false; paw.matrixWorldNeedsUpdate = true;
-        pawTop.set(paw.matrix.elements[12], paw.matrix.elements[13], paw.matrix.elements[14]).addScaledVector(pY, 0.15 * S);
-      }
       // the orb's resting place beside him, bobbing
       rest.set(ORB_AT[0] * (st.narrow ? 0.4 / 0.56 : 1), ORB_AT[1] + (reduced ? 0 : Math.sin(t * 2) * 0.025) + hop, ORB_AT[2]);
-      // ...or just above his raised paw, bobbing a little
-      if (paw.visible) above.copy(pawTop); else above.copy(hand);
-      above.y += (paw.visible ? R0 + 0.06 : 0.36) + (reduced ? 0 : Math.sin(t * 2) * 0.02); above.z += 0.05;
-      const onPaw = THREE.MathUtils.clamp(raise, 0, 1);
       { const dx = rest.x - SPINE[0] * S, dz = rest.z - SPINE[2] * S, c = Math.cos(st.by), n = Math.sin(st.by);
         rest.x = SPINE[0] * S + dx * c + dz * n; rest.z = SPINE[2] * S - dx * n + dz * c; }
       const fly = ss(0, 0.5, m);                           // flies to his hand with a little arc...
-      rest.lerp(above, onPaw);
       orb.position.lerpVectors(rest, hand, fly); orb.position.y += Math.sin(fly * Math.PI) * 0.18;
       const gone = 1 - (1 - ss(0.35, 0.6, m)) * st.birth;   // ...and goes out in his palm (or is not born yet)
       orb.visible = gone < 0.999;

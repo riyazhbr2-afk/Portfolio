@@ -2,6 +2,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import { initStage } from "./stage.js";
+import { initChat } from "./chat.js";
 
 /* ================================================================
    EDIT ME: your details. Everything marked here shows on the site.
@@ -230,3 +231,5 @@ if (!reduced) {
     clips.forEach((v) => io.observe(v));
   }
 }
+
+initChat();   // "Ask Kai": appears only where the page can ask Claude

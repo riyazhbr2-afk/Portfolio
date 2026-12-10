@@ -4,6 +4,7 @@
 // softens behind a light ivory veil, still recognisable but out of focus.
 import * as THREE from "three";
 import { createKai } from "./kai3d.js";
+import { createFloaters } from "./floaters.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { createRoom } from "./room3d.js";
 
@@ -54,6 +55,8 @@ export function initStage(canvas, { reduced, mobile }) {
   scene.environmentIntensity = 0.45;
   const lion = createKai(); scene.add(lion);
   const K = lion.userData;
+  const F = createFloaters(); lion.add(F.group);   // gears, chat, funnel, bolt and pipeline around him on the landing page
+  let floatShow = 0, hoverFloat = null;
 
   /* ---------- pointer ---------- */
   const pointer = { x: 0, y: 0, has: false, last: 0 };
@@ -68,6 +71,7 @@ export function initStage(canvas, { reduced, mobile }) {
   window.addEventListener("click", (e) => {
     if (isUI(e.target)) return;
     ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+    const f = F.pick(ray); if (f) { F.click(f); return; }
     if (K.hit(ray)) { K.wave(); K.setHappy(true); setTimeout(() => K.setHappy(hoverKai), 1600); }
   });
 
@@ -186,6 +190,7 @@ export function initStage(canvas, { reduced, mobile }) {
       const best = Object.keys(c).reduce((a, b) => (c[b] > c[a] ? b : a));
       // the orb stays beside him on the landing page; as the hero scrolls away it goes into his hand
       K.setMorph(THREE.MathUtils.clamp((0.85 - c.hero) / 0.5, 0, 1));
+      floatShow = THREE.MathUtils.clamp((c.hero - 0.45) / 0.4, 0, 1);
       let el = null;
       if (c[best] > 0.55) {
         if (best === "about") el = document.getElementById("about-text");
@@ -204,6 +209,8 @@ export function initStage(canvas, { reduced, mobile }) {
       } else K.pointAt(null);
     }
     K.update(dt, reduced, rawDt);
+    F.setNarrow(narrow);
+    F.update(rawDt, t, { show: floatShow * (intro ? THREE.MathUtils.clamp((intro.t - ORB[1]) / 0.8, 0, 1) : 1), px: par.x, py: par.y, reduced, camera });
 
     let light = 1;
     if (intro) {
@@ -235,19 +242,21 @@ export function initStage(canvas, { reduced, mobile }) {
       }));
       // the orb is born over his lifted paw, with its own warm spill
       const birth = ss(ORB[0] + 0.25, ORB[1], t);
-      K.setBirth(birth, ss(ORB[0] - 0.3, ORB[0] + 0.3, t));   // the paw stays up: the orb rests over it on the landing page
+      K.setBirth(birth);
       lion.updateMatrixWorld(true); K.orbWorld(orbP); proj.copy(orbP).project(camera);
       room.setDim(light, (proj.x + 1) / 2, (proj.y + 1) / 2, 0.22 * birth);
       const kl = Math.min(1, 0.1 + lampSum * 0.1 + 0.9 * sun);
       K.setLight(kl);
       scene.environmentIntensity = 0.45 * kl;
       if (intro.onTime) intro.onTime(t, INTRO);
-      if (t >= INTRO) { const d = intro.done; intro = null; room.setDim(1); room.setLamps([]); K.setLight(1); K.setBirth(1, null); scene.environmentIntensity = 0.45; d && d(); }
+      if (t >= INTRO) { const d = intro.done; intro = null; room.setDim(1); room.setLamps([]); K.setLight(1); K.setBirth(1); scene.environmentIntensity = 0.45; d && d(); }
     }
 
     if (pointer.has) {
       ndc.set(pointer.x, pointer.y); ray.setFromCamera(ndc, camera);
-      const h = K.hit(ray);
+      const f = F.pick(ray);
+      if (f !== hoverFloat) { hoverFloat = f; F.hover(f); }
+      const h = !f && K.hit(ray);
       if (h !== hoverKai) { hoverKai = h; K.setHappy(h); document.body.classList.toggle("kai-hover", h); }
     }
 
@@ -277,7 +286,7 @@ export function initStage(canvas, { reduced, mobile }) {
     try { frame(); adapt(); }
     catch (e) {
       console.error(e);
-      if (intro) { const d = intro.done; intro = null; try { room.setDim(1); room.setLamps([]); K.setLight(1); K.setBirth(1, null); } catch (e2) {} d && d(); }
+      if (intro) { const d = intro.done; intro = null; try { room.setDim(1); room.setLamps([]); K.setLight(1); K.setBirth(1); } catch (e2) {} d && d(); }
     }
     raf = requestAnimationFrame(loop);
   };
