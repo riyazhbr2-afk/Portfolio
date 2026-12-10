@@ -8,22 +8,23 @@ import { createRoom } from "./room.js";
 
 const IVORY = "#f3ede2";
 
-// Where things are for each section: camera, look-at point, the lion's place in the room (x, y, z),
+// Where things are for each section: camera, look-at point, the lion's place in the room (x, z),
 // its turn (ry), how veiled and blurred the room is, and which part of the photo is centred.
-// Phones (narrow) get their own framing.
+// Kai is shown waist up: his faded lower edge is kept at the bottom of the screen, `sink` lowers
+// it further (negative raises it, on phones, so he sits above the copy). Phones get their own framing.
 const SHOTS = {
-  hero:    { cam: [0, 1.62, 7.4], look: [0, 1.55, 0], lion: [0, 0, 0], ry: 0, veil: 0, blur: 0.12, fx: 0.5 },
-  about:   { cam: [-0.3, 1.75, 7.8], look: [-0.5, 1.5, -1], lion: [-2.55, 0, -1.4], ry: 0.3, veil: 0.5, blur: 1.4, fx: 0.42 },
-  skills:  { cam: [0, 1.65, 7.4], look: [0, 1.55, 0], lion: [-1.75, 0, -0.2], ry: 0.3, veil: 0.42, blur: 1.1, fx: 0.55 },
-  work:    { cam: [0, 1.9, 8.4], look: [0, 1.4, -2], lion: [8.3, 0, -10], ry: -0.3, veil: 0.55, blur: 1.6, fx: 0.62 },
-  contact: { cam: [0.3, 1.65, 7.4], look: [0.2, 1.55, 0], lion: [-1.7, 0, 0.2], ry: 0.3, veil: 0.4, blur: 1.0, fx: 0.4 },
+  hero:    { cam: [0, 2.2, 4.9], look: [0, 2.12, 0], lion: [0, 0, 0], sink: 0, ry: 0, veil: 0, blur: 0.12, fx: 0.5 },
+  about:   { cam: [-0.2, 2.2, 5.4], look: [-0.3, 2.1, -1], lion: [-1.9, 0, -0.6], sink: 0, ry: 0.28, veil: 0.5, blur: 1.4, fx: 0.42 },
+  skills:  { cam: [0, 2.2, 5.4], look: [0, 2.1, 0], lion: [-1.9, 0, -0.4], sink: 0, ry: 0.28, veil: 0.42, blur: 1.1, fx: 0.55 },
+  work:    { cam: [0, 2.3, 6], look: [0, 2.1, -2], lion: [3.9, 0, -4], sink: 0.75, ry: -0.3, veil: 0.55, blur: 1.6, fx: 0.62 },
+  contact: { cam: [0.2, 2.2, 5.4], look: [0.1, 2.1, 0], lion: [-1.9, 0, -0.2], sink: 0, ry: 0.28, veil: 0.4, blur: 1.0, fx: 0.4 },
 };
 const SHOTS_M = {
-  hero:    { cam: [0, 1.75, 9.6], look: [0, 1.72, 0], lion: [0, 0, 0], ry: 0, veil: 0, blur: 0.12, fx: 0.48 },
-  about:   { cam: [0, 1.8, 9.6], look: [0, 1.7, -1], lion: [0.55, 0, -7], ry: -0.25, veil: 0.5, blur: 1.4, fx: 0.4 },
-  skills:  { cam: [0, 1.8, 9.6], look: [0, 1.4, 0], lion: [0, 0, -1.2], ry: 0.15, veil: 0.42, blur: 1.1, fx: 0.55 },
-  work:    { cam: [0, 1.9, 9.8], look: [0, 1.6, -2], lion: [-0.45, 0, -9], ry: 0.2, veil: 0.55, blur: 1.6, fx: 0.62 },
-  contact: { cam: [0, 1.8, 9.6], look: [0, 0.55, 0], lion: [0, 0, -3], ry: 0, veil: 0.4, blur: 1.0, fx: 0.45 },
+  hero:    { cam: [0, 2.3, 7.0], look: [0, 2.3, 0], lion: [0, 0, 0], sink: -0.8, ry: 0, veil: 0, blur: 0.12, fx: 0.48 },
+  about:   { cam: [0, 2.3, 7.7], look: [0, 2.3, -1], lion: [0.3, 0, -5], sink: 0, ry: -0.2, veil: 0.5, blur: 1.4, fx: 0.4 },
+  skills:  { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [0, 0, -0.5], sink: -0.75, ry: 0.12, veil: 0.42, blur: 1.1, fx: 0.55 },
+  work:    { cam: [0, 2.3, 7.9], look: [0, 2.3, -2], lion: [-0.3, 0, -6], sink: 0, ry: 0.2, veil: 0.55, blur: 1.6, fx: 0.62 },
+  contact: { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [0, 0, -1.4], sink: -1.08, ry: 0, veil: 0.4, blur: 1.0, fx: 0.45 },
 };
 const KEYS = ["hero", "about", "skills", "work", "contact"];
 
@@ -72,16 +73,16 @@ export function initStage(canvas, { reduced, mobile }) {
     const w = KEYS.map((k) => { const c = cover(els[k]); return c * c * (3 - 2 * c); });
     let sum = w.reduce((a, b) => a + b, 0);
     if (sum < 1e-4) { w[w.length - 1] = 1; sum = 1; }        // past the contact (the footer): keep the last shot
-    const out = { cam: [0, 0, 0], look: [0, 0, 0], lion: [0, 0, 0], ry: 0, veil: 0, blur: 0, fx: 0 };
+    const out = { cam: [0, 0, 0], look: [0, 0, 0], lion: [0, 0, 0], ry: 0, veil: 0, blur: 0, fx: 0, sink: 0 };
     KEYS.forEach((k, i) => {
       const s = set[k], f = w[i] / sum;
       for (const p of ["cam", "look", "lion"]) for (let j = 0; j < 3; j++) out[p][j] += s[p][j] * f;
-      for (const p of ["ry", "veil", "blur", "fx"]) out[p] += s[p] * f;
+      for (const p of ["ry", "veil", "blur", "fx", "sink"]) out[p] += s[p] * f;
     });
     out.hero = cover(els.hero); out.skills = cover(els.skills);
     return out;
   };
-  const cur = { cam: new THREE.Vector3(...SHOTS.hero.cam), look: new THREE.Vector3(...SHOTS.hero.look), lion: new THREE.Vector3(), ry: 0, veil: 0, blur: 0.12, fx: 0.5 };
+  const cur = { cam: new THREE.Vector3(...SHOTS.hero.cam), look: new THREE.Vector3(...SHOTS.hero.look), lion: new THREE.Vector3(), ry: 0, veil: 0, blur: 0.12, fx: 0.5, sink: 0 };
   let first = true;
 
   const resize = () => {
@@ -103,7 +104,7 @@ export function initStage(canvas, { reduced, mobile }) {
     first = false;
     cur.cam.lerp(v3.set(...S.cam), k); cur.look.lerp(proj.set(...S.look), k);
     prevLion.copy(cur.lion); cur.lion.lerp(v3.set(...S.lion), k);
-    for (const p of ["ry", "veil", "blur", "fx"]) cur[p] += (S[p] - cur[p]) * k;
+    for (const p of ["ry", "veil", "blur", "fx", "sink"]) cur[p] += (S[p] - cur[p]) * k;
 
     const px = pointer.has && !reduced ? pointer.x : 0, py = pointer.has && !reduced ? pointer.y : 0;
     camera.position.set(cur.cam.x + px * 0.35, cur.cam.y + py * 0.16, cur.cam.z);
@@ -112,6 +113,15 @@ export function initStage(canvas, { reduced, mobile }) {
     // the lion walks to its place; the step bob follows how fast it is moving
     lion.position.copy(cur.lion);
     lion.rotation.y = cur.ry;
+    // keep his faded waist at the bottom of the screen (or `sink` below / above it)
+    camera.updateMatrixWorld();
+    const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), target = -1.04 - cur.sink;
+    for (let i = 0; i < 2; i++) {
+      proj.set(lion.position.x, lion.position.y + K.cutHeight, lion.position.z);
+      const dist = proj.distanceTo(camera.position);
+      proj.project(camera);
+      lion.position.y += (target - proj.y) * dist * tan;
+    }
     const speed = prevLion.distanceTo(cur.lion) / Math.max(rawDt, 1e-3);
     K.setWalk(Math.min(1, speed * 0.6));
     const inSkills = S.skills > 0.6;

@@ -1,21 +1,21 @@
-// Kai the lion, built from the original full-body artwork.
+// Kai the lion, waist up, built from the original artwork.
 //
 // The body is a relief mesh pushed out by a depth map, so it has real parallax as the camera
 // and the lion move. The head (mane and face) is projected onto a dome and turns on the neck
 // toward the cursor. The eyes behind the sunglasses are separate lens layers whose picture
 // slides inside fixed lens outlines, so the eyes look where the cursor is, and a glint moves
-// across the glass. The tail is its own piece and swishes. A soft shadow grounds the feet.
+// across the glass. The body fades out below the jacket; the stage keeps that edge below the screen.
 //
 // The holographic orb over the open paw changes its icon for each skill.
 import * as THREE from "three";
 
 const PX = 3.2 / 1025;             // world units per pixel of the 864x1152 artwork (the lion is 3.2 units tall)
 const ORIGIN = [437, 1090];        // art pixel at the lion's local (0, 0): between the feet, on the floor
-const BODY = [110, 74, 755, 1099];
+const BODY = [110, 74, 755, 772];
+const CUT = 740;                   // the body has faded out by here (art pixels)
 const HEAD = { cx: 447, cy: 245, r: 168, box: [253, 51, 641, 400], depth: 0.75 };
 const PIVOT = [425, 392];          // neck
 const LENS = { L: [338, 196, 400, 254], R: [420, 194, 492, 254] };
-const TAIL = { box: [556, 742, 760, 905], pivot: [566, 842] };
 const ORB_AT = [705, 430];         // over the open paw
 
 const wx = (px) => (px - ORIGIN[0]) * PX;
@@ -50,19 +50,9 @@ export function createLion(base = "img/") {
   const body = new THREE.Group(); rig.add(body);
   const head = new THREE.Group(); head.position.set(wx(PIVOT[0]), wy(PIVOT[1]), 0.2); body.add(head);
   const inHead = new THREE.Group(); inHead.position.set(-wx(PIVOT[0]), -wy(PIVOT[1]), 0); head.add(inHead);
-  const tail = new THREE.Group(); tail.position.set(wx(TAIL.pivot[0]), wy(TAIL.pivot[1]), -0.06); body.add(tail);
   const hitMeshes = [], mats = [], lenses = {};
   let headMat = null;
   const state = { yaw: 0, pitch: 0, eyeX: 0, eyeY: 0, happy: 0, hop: 0, t: 0, ready: false, opacity: 1, skill: 4, walk: 0 };
-
-  /* ---------- soft contact shadow under the feet ---------- */
-  const sc = document.createElement("canvas"); sc.width = sc.height = 128;
-  { const g = sc.getContext("2d"), r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    r.addColorStop(0, "rgba(20,14,8,.55)"); r.addColorStop(0.55, "rgba(20,14,8,.22)"); r.addColorStop(1, "rgba(20,14,8,0)");
-    g.fillStyle = r; g.fillRect(0, 0, 128, 128); }
-  const shadowMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false, opacity: 0, toneMapped: false });
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.5), shadowMat);
-  shadow.rotation.x = -Math.PI / 2; shadow.position.set(0.05, 0.005, 0.05); shadow.renderOrder = -2; lion.add(shadow);
 
   /* ---------- holographic orb over the open paw ---------- */
   const orb = new THREE.Group(); orb.position.set(wx(ORB_AT[0]), wy(ORB_AT[1]), 0.35); body.add(orb);
@@ -103,7 +93,7 @@ export function createLion(base = "img/") {
   iconList.forEach((g, i) => { icons.add(g); g.scale.setScalar(i === 4 ? 1 : 0.001); });
 
   /* ---------- load the art ---------- */
-  const files = { body: "lion/body.webp", depth: "lion/body-depth.png", head: "lion/head.webp", tail: "lion/tail.webp",
+  const files = { body: "lion/body.webp", depth: "lion/body-depth.png", head: "lion/head.webp",
     lensL: "lion/lensL.webp", lensR: "lion/lensR.webp", maskL: "lion/lensL-mask.png", maskR: "lion/lensR-mask.png" };
   const ready = Promise.all(Object.entries(files).map(([k, f]) => loadImage(base + f).then((img) => [k, img]))).then((list) => {
     const I = Object.fromEntries(list);
@@ -119,11 +109,6 @@ export function createLion(base = "img/") {
     const bodyMesh = new THREE.Mesh(bg, artMat(texFrom(I.body)));
     const [bx, by] = boxCentre(BODY); bodyMesh.position.set(wx(bx), wy(by), -0.1);
     bodyMesh.userData.alpha = alphaReader(I.body); body.add(bodyMesh); hitMeshes.push(bodyMesh); mats.push(bodyMesh.material);
-
-    // tail: swings from its root
-    const tailMesh = new THREE.Mesh(boxPlane(TAIL.box), artMat(texFrom(I.tail)));
-    const [tx, ty] = boxCentre(TAIL.box); tailMesh.position.set(wx(tx) - wx(TAIL.pivot[0]), wy(ty) - wy(TAIL.pivot[1]), 0);
-    tail.add(tailMesh); mats.push(tailMesh.material);
 
     // head: the mane and face projected onto a dome
     const [x0, y0, x1, y1] = HEAD.box, w = x1 - x0, h = y1 - y0;
@@ -163,7 +148,7 @@ export function createLion(base = "img/") {
   /* ---------- behaviour ---------- */
   const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
   lion.userData = {
-    head, orb, ready,
+    head, orb, ready, cutHeight: wy(CUT),
     look(x, y) { state.tx = x; state.ty = y; },               // x, y in -1..1
     setHappy(v) { state.happyT = v; },
     wave() { state.hop = 1; state.happyT = true; },            // a proud little bounce and nod
@@ -200,9 +185,7 @@ export function createLion(base = "img/") {
         rig.position.y = Math.abs(Math.sin(step)) * 0.05 * state.walk + Math.sin(t * 1.6) * 0.006 + hop * 0.14;
         rig.rotation.z = Math.sin(step) * 0.025 * state.walk;
         head.rotation.x += Math.sin(t * 1.6 + 0.6) * 0.01 - hop * 0.1;
-        tail.rotation.z = Math.sin(t * 1.3) * 0.14 + Math.sin(t * 3.1) * 0.04 + state.walk * Math.sin(step * 0.5) * 0.12 + state.happy * Math.sin(t * 7) * 0.12;
       }
-      shadow.scale.set(1 - hop * 0.25 - state.walk * 0.05, 1, 1);
       // orb bobs over the paw and spins
       orb.position.y = wy(ORB_AT[1]) + (reduced ? 0 : Math.sin(t * 2) * 0.035) + hop * 0.1;
       if (!reduced) { shell.rotation.y += dt * (0.5 + state.happy * 1.5); nodes.rotation.y = shell.rotation.y; shell.rotation.x = Math.sin(t * 0.4) * 0.3; nodes.rotation.x = shell.rotation.x; }
@@ -214,7 +197,6 @@ export function createLion(base = "img/") {
         const o = state.opacity * Math.min(1, (performance.now() - state.readyAt) / 500);
         mats.forEach((m) => (m.opacity = o));
                 orbMats.forEach((m) => (m.opacity = o * 0.95));
-        shadowMat.opacity = o;
         for (const k of ["L", "R"]) if (lenses[k]) lenses[k].glint.opacity = o * (0.55 + state.happy * 0.45);
         lion.visible = o > 0.01;
       }
