@@ -40,7 +40,7 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
     t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; res(t);
   }, undefined, () => res(null)));
 
-  Promise.all([gltf.loadAsync(base + "studio/studio.glb"), lightmap("static"), lightmap("plants"), lightmap("dyn")])
+  Promise.all([gltf.loadAsync(base + "studio/studio.gltf.json"), lightmap("static"), lightmap("plants"), lightmap("dyn")])
     .then(([g, ...maps]) => {
       const byGroup = { static: maps[0], plants: maps[1], dyn: maps[2] };
       g.scene.traverse((o) => {
