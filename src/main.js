@@ -41,7 +41,7 @@ document.querySelectorAll('[data-site="email"]').forEach((el) => (el.textContent
 $("#mail-btn").href = "mailto:" + SITE.email;
 $("#links").innerHTML = SITE.links.map((l) => `<li><a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a></li>`).join("");
 $("#year").textContent = new Date().getFullYear();
-$("#turn-steps").innerHTML = SKILLS.map((s) => `<li><h3>${esc(s.t)}</h3><p>${esc(s.d)}</p></li>`).join("");
+$("#turn-steps").innerHTML = SKILLS.map((s) => `<li><h3>${s.t.split(" ").map((w) => `<span class="tm"><span class="tw">${esc(w)}</span></span>`).join(" ")}</h3><p>${esc(s.d)}</p></li>`).join("");
 $("#turn-dots").innerHTML = SKILLS.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("");
 $("#built").innerHTML = BUILT.map(([b, d]) => `<li><b>${esc(b)}:</b> ${esc(d)}</li>`).join("");
 $("#stack").innerHTML = STACK.map((s) => `<li>${esc(s)}</li>`).join("");
@@ -148,19 +148,28 @@ if (!reduced) {
   const steps = gsap.utils.toArray(".turn-steps li");
   const dots = gsap.utils.toArray(".turn-dots i");
   let current = 0;
+  // each skill comes in word by word from under a mask, its line after it; the old one lifts away
   const show = (i) => {
     if (i === current) return;
-    const dir = i > current ? 1 : -1;
-    gsap.to(steps[current], { opacity: 0, y: -18 * dir, duration: 0.3, overwrite: true });
-    gsap.fromTo(steps[i], { opacity: 0, y: 18 * dir }, { opacity: 1, y: 0, duration: 0.5, delay: 0.1, overwrite: true, ease: "power3.out" });
-    dots.forEach((d, k) => d.classList.toggle("on", k === i));
+    const dir = i > current ? 1 : -1, old = steps[current], nu = steps[i];
+    gsap.to(old, { opacity: 0, y: -24 * dir, duration: 0.35, ease: "power2.in", overwrite: true });
+    gsap.set(nu, { opacity: 1, y: 0 });
+    gsap.fromTo(nu.querySelectorAll(".tw"), { yPercent: 110 * dir }, { yPercent: 0, duration: 0.7, stagger: 0.07, delay: 0.15, ease: "power3.out", overwrite: true });
+    gsap.fromTo(nu.querySelector("p"), { opacity: 0, y: 16 * dir }, { opacity: 1, y: 0, duration: 0.6, delay: 0.35, ease: "power3.out", overwrite: true });
     current = i;
     if (stage) stage.state.step = i;
   };
+  // the scroll drives Kai's walk through the studio: he holds at each skill, then walks to the next
   ScrollTrigger.create({
-    trigger: ".turn-pin", start: "top top", end: () => "+=" + innerHeight * 3.2, pin: true, scrub: true,
+    trigger: ".turn-pin", start: "top top", end: () => "+=" + innerHeight * 4.6, pin: true, scrub: true,
     onEnter: () => stage && (stage.state.step = current), onEnterBack: () => stage && (stage.state.step = current),
-    onUpdate: (st) => { show(Math.min(steps.length - 1, Math.floor(st.progress * steps.length))); },
+    onUpdate: (st) => {
+      const n = steps.length, u = Math.max(0, Math.min(n - 1, st.progress * n - 0.5)), i = Math.floor(u);
+      const t = Math.min(n - 1, i + Math.max(0, Math.min(1, (u - i - 0.2) / 0.6)));
+      if (stage) stage.state.tour = t;
+      dots.forEach((d, k) => d.style.setProperty("--fill", Math.max(0, Math.min(1, t + 1 - k)).toFixed(3)));
+      show(Math.round(t));
+    },
   });
 
   // work: heading, case copy line by line, the list, the stack pills, then the screenshots float at different speeds

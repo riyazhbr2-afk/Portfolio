@@ -22,18 +22,52 @@ const HERO_M = { cam: P(-0.47, -2.12, 1.3), look: P(-2.59, 2.41, 1.3) };   // Ka
 const SHOTS = {
   hero:    { ...HERO_D, lion: [0, 0, 0], sink: 0, ry: 0, veil: 0, blur: 0, fx: 0.5, size: 1, full: 1, fov: 38 },
   about:   { cam: [-0.2, 2.2, 5.4], look: [-0.3, 2.1, -1], lion: [-1.9, 0, -0.6], sink: 0, ry: 0.16, veil: 0.5, blur: 1.4, fx: 0.42, size: 1.16, full: 0, fov: 34 },
-  skills:  { cam: [0, 2.2, 5.4], look: [0, 2.1, 0], lion: [-1.9, 0, -0.4], sink: 0.2, ry: 0.16, veil: 0.42, blur: 1.1, fx: 0.55, size: 1.16, full: 0, fov: 34 },
+  skills:  { cam: [0, 2.2, 5.4], look: [0, 2.1, 0], lion: [-1.9, 0, -0.4], sink: 0.2, ry: 0.16, veil: 0.12, blur: 0.25, fx: 0.55, size: 1.16, full: 0, fov: 40 },
   work:    { cam: [0, 2.3, 6], look: [0, 2.1, -2], lion: [-1.9, 0, -0.4], sink: 2.4, ry: 0.16, veil: 0.55, blur: 1.6, fx: 0.62, size: 1.0, full: 0, fov: 34 },
   contact: { cam: [0.2, 2.2, 5.4], look: [0.1, 2.1, 0], lion: [-1.9, 0, -0.2], sink: 0, ry: 0.16, veil: 0.4, blur: 1.0, fx: 0.4, size: 1.16, full: 0, fov: 34 },
 };
 const SHOTS_M = {
   hero:    { ...HERO_M, lion: [0, 0, 0], sink: 0, ry: 0, veil: 0, blur: 0, fx: 0.48, size: 1, full: 1, fov: 70 },
   about:   { cam: [0, 2.3, 7.7], look: [0, 2.3, -1], lion: [0, 0, -1.3], sink: 2.6, ry: 0, veil: 0.5, blur: 1.4, fx: 0.4, size: 1.0, full: 0, fov: 36 },
-  skills:  { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [-0.1, 0, -1.3], sink: -0.62, ry: 0.12, veil: 0.42, blur: 1.1, fx: 0.55, size: 1.06, full: 0, fov: 36 },
+  skills:  { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [-0.1, 0, -1.3], sink: -0.62, ry: 0.12, veil: 0.14, blur: 0.3, fx: 0.55, size: 1.06, full: 0, fov: 42 },
   work:    { cam: [0, 2.3, 7.9], look: [0, 2.3, -2], lion: [0, 0, -1.4], sink: 2.6, ry: 0, veil: 0.55, blur: 1.6, fx: 0.62, size: 1.0, full: 0, fov: 36 },
   contact: { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [-0.1, 0, -1.4], sink: -0.95, ry: 0, veil: 0.4, blur: 1.0, fx: 0.45, size: 1.1, full: 0, fov: 36 },
 };
 const KEYS = ["hero", "about", "skills", "work", "contact"];
+
+// "What we build": as the section scrolls, Kai walks to a different spot of the studio for each skill and the
+// camera glides with him. Each stop (plan metres): where Kai stands (k), what the camera looks across to (f),
+// how far back the camera is (d) and how far to his right it aims (s), so he stays on the left with the words on
+// the right (phones centre him above the words). h / lh: camera and aim height (world units).
+const TOUR = [
+  { k: [-1.7, 1.0], f: [-6.2, 7.2], d: 3.0, s: 1.0, h: 2.2, lh: 3.0 },    // AI agents: the video wall and the Kinetix sign
+  { k: [-0.5, 1.7], f: [0.2, 7.0], d: 2.9, s: 1.0, h: 2.4, lh: 2.0 },     // automation: the desks, people at work
+  { k: [0.7, 1.4], f: [1.2, 9.6], d: 2.8, s: 0.95, h: 2.2, lh: 2.2 },     // full-stack: the screen table and the screens
+  { k: [2.0, 0.4], f: [4.2, 12.0], d: 3.1, s: 1.0, h: 1.2, lh: 4.2 },     // 3D on the web: looking up at the balconies and pods
+  { k: [0.2, 0.0], f: [0.4, 8.0], d: 3.3, s: 1.05, h: 3.7, lh: 1.7 },      // growth: up high, the whole floor joined up below
+];
+const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const tourStop = (st, narrow) => {
+  const K = fromPlan(st.k[0], st.k[1]).setY(0), F = fromPlan(st.f[0], st.f[1]).setY(0);
+  const dir = F.clone().sub(K).normalize(), right = new THREE.Vector3(-dir.z, 0, dir.x);
+  const d = (narrow ? 1.33 : 1) * st.d * 2, side = narrow ? 0 : st.s * 2;
+  const cam = K.clone().addScaledVector(dir, -d).addScaledVector(right, side).setY(narrow ? st.h + 0.1 : st.h);
+  const look = K.clone().addScaledVector(dir, 2).addScaledVector(right, side).setY(narrow ? st.lh + 0.2 : st.lh);
+  const face = Math.atan2(cam.x - K.x, cam.z - K.z);
+  return { cam, look, lion: K, face: wrapA(face + (narrow ? 0 : 0.18)) };
+};
+// t runs 0..4 with the scroll; Kai holds at each stop, then walks to the next one
+const tourShot = (base, t, narrow) => {
+  const n = TOUR.length, i = Math.max(0, Math.min(n - 2, Math.floor(t))), raw = Math.max(0, Math.min(1, t - i));
+  const f = raw * raw * (3 - 2 * raw);
+  const a = tourStop(TOUR[i], narrow), b = tourStop(TOUR[i + 1], narrow);
+  const lion = a.lion.clone().lerp(b.lion, f);
+  // while walking he faces where he is going, and turns back to the camera as he arrives
+  const walkYaw = Math.atan2(b.lion.x - a.lion.x, b.lion.z - a.lion.z);
+  let face = a.face + wrapA(b.face - a.face) * f;
+  face += wrapA(walkYaw - face) * Math.sin(Math.PI * f) * 0.85;
+  return { ...base, cam: a.cam.clone().lerp(b.cam, f).toArray(), look: a.look.clone().lerp(b.look, f).toArray(), lion: lion.toArray(), ry: wrapA(face) };
+};
 
 export function initStage(canvas, { reduced, mobile }) {
   let renderer;
@@ -86,7 +120,7 @@ export function initStage(canvas, { reduced, mobile }) {
   });
 
   /* ---------- scroll-driven shots ---------- */
-  const state = { step: -1 };
+  const state = { step: -1, tour: 0 };
   const clamp01 = (x) => Math.min(1, Math.max(0, x));
   const els = {
     hero: document.querySelector("#hero"), about: document.querySelector(".about"), skills: document.querySelector("#skills"),
@@ -178,7 +212,8 @@ export function initStage(canvas, { reduced, mobile }) {
     // fades use real time (so slow devices aren't left half-way); motion uses a capped step
     const rawDt = Math.min(clock.getDelta(), 0.5), dt = Math.min(rawDt, 0.05), t = clock.elapsedTime;
     const narrow = canvas.clientWidth < 760;
-    const S = blend(narrow ? SHOTS_M : SHOTS);
+    const set = narrow ? SHOTS_M : SHOTS;
+    const S = blend(reduced ? set : { ...set, skills: tourShot(set.skills, state.tour, narrow) });
     const k = first ? 1 : 1 - Math.exp(-4.5 * rawDt);
     first = false;
     cur.cam.lerp(v3.set(...S.cam), k); cur.look.lerp(proj.set(...S.look), k);
