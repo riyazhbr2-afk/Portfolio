@@ -4,7 +4,7 @@
 // softens behind a light ivory veil, still recognisable but out of focus.
 import * as THREE from "three";
 import { createKai } from "./kaiphoto.js";
-import { createRoom } from "./room.js";
+import { createRoom } from "./room3d.js";
 
 const IVORY = "#f3ede2";
 
@@ -38,7 +38,7 @@ export function initStage(canvas, { reduced, mobile }) {
   let DPR = Math.min(window.devicePixelRatio || 1, mobile ? 1.25 : 1.75);
   renderer.setPixelRatio(DPR);
 
-  const room = createRoom(renderer, { mobile, ivory: IVORY });
+  const room = createRoom(renderer, { mobile, ivory: IVORY, reduced });
   const scene = new THREE.Scene();          // the sharp layer: the lion and the orb
   const camera = new THREE.PerspectiveCamera(mobile ? 36 : 34, 1, 0.1, 80);
   const lion = createKai(); scene.add(lion);
@@ -107,7 +107,8 @@ export function initStage(canvas, { reduced, mobile }) {
     for (const p of ["ry", "veil", "blur", "fx", "sink"]) cur[p] += (S[p] - cur[p]) * k;
 
     const px = pointer.has && !reduced ? pointer.x : 0, py = pointer.has && !reduced ? pointer.y : 0;
-    camera.position.set(cur.cam.x + px * 0.35, cur.cam.y + py * 0.16, cur.cam.z);
+    // the studio is real 3D now, so the pointer moves the view through it
+    camera.position.set(cur.cam.x + px * 0.6, cur.cam.y + py * 0.28, cur.cam.z);
     camera.lookAt(cur.look);
 
     // the lion walks to its place; the step bob follows how fast it is moving
@@ -146,9 +147,10 @@ export function initStage(canvas, { reduced, mobile }) {
       if (h !== hoverKai) { hoverKai = h; K.setHappy(h); document.body.classList.toggle("kai-hover", h); }
     }
 
+    room.pointer(pointer.x, pointer.y, pointer.has && !reduced);
     room.update(t, dt, reduced);
     renderer.autoClear = true;
-    room.render(camera, cur.veil, cur.blur, cur.fx);
+    room.render(camera, cur.veil, cur.blur, cur.fx, rawDt);
     renderer.autoClear = false; renderer.clearDepth();
     renderer.render(scene, camera);
     renderer.autoClear = true;

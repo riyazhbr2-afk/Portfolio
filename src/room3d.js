@@ -1,0 +1,242 @@
+// The penthouse studio, a real 3D model built in Blender with its sunset light baked in (Cycles),
+// with the city panorama outside the windows. It reacts to the cursor:
+//   - true parallax: the room is 3D, so moving the pointer moves the view through it
+//   - office chairs swivel when the pointer passes over them, and settle back
+//   - the globe pendants and the ring light swing when brushed, and sway with fast pointer moves
+//   - the plants rustle where the pointer passes
+//   - lights glow brighter under the pointer
+// Until the model has loaded, the photograph of the studio stands in. It is rendered at reduced
+// size, blurred as much as asked, then drawn behind the sharp lion; `veil` mixes ivory over it.
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
+
+const S = 2.0;                                  // world units per metre (Kai is about a metre tall to the waist)
+const ROOM_AT = new THREE.Vector3(0, -1.2, -2.5);   // where the model's origin goes: floor 1.7 m below the eye
+
+export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/", reduced = false }) {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color("#d9cbb6");
+
+  /* ---------- the photograph, shown until the 3D studio is ready ---------- */
+  const ASPECT = 1344 / 756;
+  const photoTex = new THREE.TextureLoader().load(base + "lion/room.webp");
+  photoTex.colorSpace = THREE.SRGBColorSpace;
+  const photo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1 / ASPECT), new THREE.MeshBasicMaterial({ map: photoTex, depthWrite: false }));
+  photo.position.z = -14; photo.renderOrder = -2; scene.add(photo);
+
+  /* ---------- the studio ---------- */
+  const room = new THREE.Group(); room.position.copy(ROOM_AT); room.scale.setScalar(S); scene.add(room);
+  const chairs = [], swings = [], glows = [];
+  let plants = null, ready = false;
+  const plantU = { uHover: { value: new THREE.Vector3(1e3, 0, 0) }, uAmt: { value: 0 }, uTime: { value: 0 } };
+
+  const draco = new DRACOLoader().setDecoderPath(base.replace(/img\/$/, "") + "draco/");
+  const gltf = new GLTFLoader().setDRACOLoader(draco);
+  const q = mobile ? "-m" : "";
+  const texLoader = new THREE.TextureLoader();
+  const lightmap = (name) => new Promise((res) => texLoader.load(`${base}studio/${name}${q}.jpg`, (t) => {
+    t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; res(t);
+  }, undefined, () => res(null)));
+
+  Promise.all([gltf.loadAsync(base + "studio/studio.glb"), lightmap("static"), lightmap("plants"), lightmap("dyn")])
+    .then(([g, ...maps]) => {
+      const byGroup = { static: maps[0], plants: maps[1], dyn: maps[2] };
+      g.scene.traverse((o) => {
+        if (!o.isMesh) return;
+        const grp = o.userData.group || "static";
+        const map = byGroup[grp] || o.material.map;
+        const m = new THREE.MeshBasicMaterial({ map, color: new THREE.Color(1, 1, 1) });
+        o.material = m;
+        if (grp === "plants") {
+          plants = o;
+          m.onBeforeCompile = (sh) => {
+            Object.assign(sh.uniforms, plantU);
+            sh.vertexShader = "uniform vec3 uHover; uniform float uAmt, uTime;\n" + sh.vertexShader.replace("#include <begin_vertex>", `
+              vec3 transformed = position;
+              float h = smoothstep(0.4, 2.5, position.y);                              // tops move, pots don't
+              float d = distance(position, uHover);
+              float near = exp(-d * d / 0.5) * uAmt;                                    // the pointer's rustle
+              float breeze = 0.004 + near * 0.06;
+              transformed.x += sin(uTime * (1.3 + near * 9.0) + position.z * 3.1 + position.y * 2.0) * breeze * h;
+              transformed.z += cos(uTime * (1.1 + near * 8.0) + position.x * 2.7) * breeze * h;
+              transformed.y += sin(uTime * 7.0 + position.x * 5.0) * near * 0.015 * h;`);
+          };
+        }
+      });
+      g.scene.traverse((o) => {
+        const n = o.name || "";
+        if (/^chair\d$/.test(n)) chairs.push({ o, base: o.rotation.y, a: 0, v: 0 });
+        if (/^globe\d$/.test(n) || n === "ring") swings.push({ o, ax: 0, az: 0, vx: 0, vz: 0, len: n === "ring" ? 3.8 : 3.4 });
+        if (/^globe\d$/.test(n) || n === "ring") glows.push({ o, k: 0 });
+      });
+      room.add(g.scene);
+      ready = true; photo.visible = false;
+    })
+    .catch(() => {});   // the photograph stays
+
+  /* ---------- the city outside ---------- */
+  texLoader.load(`${base}studio/sky${q}.jpg`, (t) => {
+    t.colorSpace = THREE.SRGBColorSpace; t.mapping = THREE.EquirectangularReflectionMapping;
+    sky = t; if (ready) scene.background = t;
+  });
+  let sky = null;
+
+  /* ---------- dust drifting in the sunlight ---------- */
+  const DUST = mobile ? 50 : 160;
+  const dp = new Float32Array(DUST * 3), dseed = [];
+  for (let i = 0; i < DUST; i++) dseed.push([Math.random() * 16 - 8, Math.random() * 5 + 0.3, -2 - Math.random() * 14, Math.random() * 6.28]);
+  const dg = new THREE.BufferGeometry(); dg.setAttribute("position", new THREE.BufferAttribute(dp, 3));
+  const dc = document.createElement("canvas"); dc.width = dc.height = 32;
+  { const g = dc.getContext("2d"), r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, "rgba(255,236,205,1)"); r.addColorStop(1, "rgba(255,236,205,0)"); g.fillStyle = r; g.fillRect(0, 0, 32, 32); }
+  const dust = new THREE.Points(dg, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(dc), size: 0.06, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }));
+  scene.add(dust);
+
+  /* ---------- pointer ---------- */
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), prevNdc = new THREE.Vector2();
+  let hasPointer = false, pointerSpeed = 0, frame = 0;
+  const tmp = new THREE.Vector3(), inv = new THREE.Matrix4();
+  let hoverChair = null, hoverSwing = null;
+
+  function interact(camera, dt) {
+    if (!ready || !hasPointer) return;
+    // how fast the pointer moves (screen units per second) stirs the air
+    pointerSpeed = pointerSpeed * Math.exp(-4 * dt) + Math.min(6, ndc.distanceTo(prevNdc) / Math.max(dt, 1e-3)) * (1 - Math.exp(-4 * dt));
+    prevNdc.copy(ndc);
+    if (frame++ % 2) return;                     // raycast every other frame
+    ray.setFromCamera(ndc, camera);
+    // chairs
+    let hc = null;
+    for (const c of chairs) if (ray.intersectObject(c.o, true).length) { hc = c; break; }
+    if (hc && hc !== hoverChair) hc.v += (Math.random() < 0.5 ? -1 : 1) * 4.5;   // a push sets it spinning
+    hoverChair = hc;
+    // pendants
+    let hs = null;
+    for (const s of swings) if (ray.intersectObject(s.o, true).length) { hs = s; break; }
+    if (hs && hs !== hoverSwing) { hs.vx += (Math.random() - 0.5) * 1.2; hs.vz += 0.6 + Math.random() * 0.4; }
+    hoverSwing = hs;
+    for (const gl of glows) gl.hot = gl === glows.find((x) => x.o === hs?.o);
+    // plants: where the ray passes closest to the leaves
+    if (plants) {
+      const hit = ray.intersectObject(plants, false)[0];
+      if (hit) {
+        inv.copy(plants.matrixWorld).invert();
+        plantU.uHover.value.copy(tmp.copy(hit.point).applyMatrix4(inv));
+        plantU.uAmt.value = Math.min(1, plantU.uAmt.value + 0.35);
+      }
+    }
+  }
+
+  /* ---------- blur and composite ---------- */
+  const scale = mobile ? 0.45 : 0.6;
+  const rtA = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: true });
+  const rtB = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
+  const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const vs = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }";
+  const blurMat = new THREE.ShaderMaterial({
+    uniforms: { tex: { value: null }, dir: { value: new THREE.Vector2() } },
+    vertexShader: vs,
+    fragmentShader: `varying vec2 vUv; uniform sampler2D tex; uniform vec2 dir;
+      void main(){
+        float w[7]; w[0]=.1964; w[1]=.1748; w[2]=.1210; w[3]=.0656; w[4]=.0278; w[5]=.0092; w[6]=.0024;
+        vec3 c = texture2D(tex, vUv).rgb * w[0];
+        for (int i = 1; i < 7; i++) { c += texture2D(tex, vUv + dir * float(i)).rgb * w[i]; c += texture2D(tex, vUv - dir * float(i)).rgb * w[i]; }
+        gl_FragColor = vec4(c, 1.);
+      }`,
+    depthTest: false, depthWrite: false,
+  });
+  const outMat = new THREE.ShaderMaterial({
+    uniforms: { tex: { value: null }, veil: { value: 0 }, ivory: { value: new THREE.Color(ivory) } },
+    vertexShader: vs,
+    fragmentShader: `varying vec2 vUv; uniform sampler2D tex; uniform float veil; uniform vec3 ivory;
+      vec3 toSRGB(vec3 c){ c = clamp(c, 0., 1.); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
+      void main(){
+        vec3 c = toSRGB(texture2D(tex, vUv).rgb);
+        float v = smoothstep(1.3, .4, length((vUv - .5) * vec2(1.2, 1.)));   // a soft lens vignette
+        c *= mix(.86, 1., v);
+        gl_FragColor = vec4(mix(c, ivory, veil), 1.);
+      }`,
+    depthTest: false, depthWrite: false,
+  });
+  outMat.uniforms.ivory.value.convertLinearToSRGB();
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), blurMat), quadScene = new THREE.Scene();
+  quad.frustumCulled = false; quadScene.add(quad);
+
+  let w0 = 0, h0 = 0;
+  const camera = new THREE.PerspectiveCamera();
+  return {
+    scene,
+    get ready() { return ready; },
+    pointer(x, y, has) { ndc.set(x, y); if (!hasPointer && has) prevNdc.set(x, y); hasPointer = has; },
+    resize(w, h) {
+      const bw = Math.max(2, Math.round(w * scale)), bh = Math.max(2, Math.round(h * scale));
+      if (bw === w0 && bh === h0) return; w0 = bw; h0 = bh;
+      rtA.setSize(bw, bh); rtB.setSize(bw, bh);
+    },
+    update(t, dt, reduced) {
+      if (!reduced || t < 0.1) {
+        for (let i = 0; i < DUST; i++) {
+          const [x, y, z, p] = dseed[i], m = reduced ? 0 : 1;
+          dp[i * 3] = x + Math.sin(t * 0.13 + p) * 0.6 * m; dp[i * 3 + 1] = y + Math.sin(t * 0.21 + p * 2) * 0.35 * m; dp[i * 3 + 2] = z + Math.cos(t * 0.11 + p) * 0.4 * m;
+        }
+        dg.attributes.position.needsUpdate = true;
+      }
+      if (!ready) return;
+      if (sky && scene.background !== sky) scene.background = sky;
+      plantU.uTime.value = t;
+      plantU.uAmt.value *= Math.exp(-1.6 * dt);
+      if (reduced) return;
+      // chairs: a damped spin back to where they were set
+      for (const c of chairs) {
+        c.v += (-c.a * 6 - c.v * 1.6) * dt; c.a += c.v * dt;
+        c.o.rotation.y = c.base + c.a;
+      }
+      // pendants: pendulums, stirred by fast pointer moves
+      const wind = Math.max(0, pointerSpeed - 0.8) * 0.25;
+      for (const s of swings) {
+        const g = 9.8 / s.len;
+        s.vx += (-g * s.ax - s.vx * 0.5 + Math.sin(t * 1.7 + s.len) * wind) * dt;
+        s.vz += (-g * s.az - s.vz * 0.5 + Math.cos(t * 1.3 + s.len) * wind) * dt;
+        s.ax += s.vx * dt; s.az += s.vz * dt;
+        s.ax = THREE.MathUtils.clamp(s.ax, -0.3, 0.3); s.az = THREE.MathUtils.clamp(s.az, -0.3, 0.3);
+        s.o.rotation.x = s.ax; s.o.rotation.z = s.az;
+      }
+      // lights brighten under the pointer
+      for (const gl of glows) {
+        gl.k += ((gl.hot ? 1 : 0) - gl.k) * (1 - Math.exp(-6 * dt));
+        const c = 1 + gl.k * 0.9;
+        gl.o.traverse((m) => { if (m.isMesh) m.material.color.setRGB(c, c * 0.97, c * 0.92); });
+      }
+    },
+    // draw the (blurred) room to the screen; the caller then draws the sharp lion on top
+    render(mainCamera, veil, blur = 1, frameX = 0.5, dt = 0.016) {
+      camera.copy(mainCamera); camera.updateMatrixWorld();
+      if (!ready) {
+        // the stand-in photograph covers the view
+        const dist = camera.position.z - photo.position.z;
+        const vh = 2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+        const s = Math.max(vh * camera.aspect, vh * ASPECT) * 1.3;
+        photo.scale.set(s, s, 1);
+        photo.position.x = camera.position.x * 0.55 + (0.5 - frameX) * s;
+        photo.position.y = camera.position.y * 0.55 + 0.6;
+      }
+      interact(camera, dt);
+      const prevTone = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
+      renderer.setRenderTarget(rtA); renderer.clear(); renderer.render(scene, camera);
+      if (blur > 0.02) {
+        quad.material = blurMat;
+        for (let pass = 0; pass < 2; pass++) {
+          const spread = (pass ? 1.5 : 2.3) * blur;
+          blurMat.uniforms.tex.value = rtA.texture; blurMat.uniforms.dir.value.set(spread / w0, 0);
+          renderer.setRenderTarget(rtB); renderer.render(quadScene, quadCam);
+          blurMat.uniforms.tex.value = rtB.texture; blurMat.uniforms.dir.value.set(0, spread / h0);
+          renderer.setRenderTarget(rtA); renderer.render(quadScene, quadCam);
+        }
+      }
+      renderer.setRenderTarget(null);
+      quad.material = outMat; outMat.uniforms.tex.value = rtA.texture; outMat.uniforms.veil.value = veil;
+      renderer.render(quadScene, quadCam);
+      renderer.toneMapping = prevTone;
+    },
+  };
+}
