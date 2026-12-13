@@ -7,6 +7,7 @@ import { createKai } from "./kai3d.js";
 import { createFloaters } from "./floaters.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { createRoom, fromPlan, PANO_ROT } from "./room3d.js";
+import { createWall } from "./wall.js";
 
 const IVORY = "#f3ede2";
 
@@ -21,17 +22,17 @@ const HERO_D = { cam: P(-0.51, -1.92, 1.2), look: P(-1.88, 2.88, 1.99) };   // c
 const HERO_M = { cam: P(-0.47, -2.12, 1.3), look: P(-2.59, 2.41, 1.3) };   // Kai on the right, the logo beside his head on the left
 const SHOTS = {
   hero:    { ...HERO_D, lion: [0, 0, 0], sink: 0, ry: 0, veil: 0, blur: 0, fx: 0.5, size: 1, full: 1, fov: 38 },
-  about:   { cam: [-0.2, 2.2, 5.4], look: [-0.3, 2.1, -1], lion: [-1.9, 0, -0.6], sink: 0, ry: 0.16, veil: 0.12, blur: 0.3, fx: 0.42, size: 1.16, full: 0, fov: 40 },
-  skills:  { cam: [0, 2.2, 5.4], look: [0, 2.1, 0], lion: [-1.9, 0, -0.4], sink: 0.2, ry: 0.16, veil: 0.12, blur: 0.25, fx: 0.55, size: 1.16, full: 0, fov: 40 },
-  work:    { cam: [0, 2.3, 6], look: [0, 2.1, -2], lion: [-1.9, 0, -0.4], sink: 0.1, ry: 0.16, veil: 0.16, blur: 0.45, fx: 0.62, size: 0.98, full: 0, fov: 40 },
-  contact: { cam: [0.2, 2.2, 5.4], look: [0.1, 2.1, 0], lion: [-1.9, 0, -0.2], sink: 0, ry: 0.16, veil: 0.1, blur: 0.25, fx: 0.4, size: 1.16, full: 0, fov: 40 },
+  about:   { cam: [-0.2, 2.2, 5.4], look: [-0.3, 2.1, -1], lion: [-1.9, 0, -0.6], sink: 0, ry: 0.16, veil: 0.12, blur: 0.3, fx: 0.42, size: 1, full: 1, fov: 40 },
+  skills:  { cam: [0, 2.2, 5.4], look: [0, 2.1, 0], lion: [-1.9, 0, -0.4], sink: 0.2, ry: 0.16, veil: 0.03, blur: 0.04, fx: 0.55, size: 1, full: 1, fov: 62 },
+  work:    { cam: [0, 2.3, 6], look: [0, 2.1, -2], lion: [-1.9, 0, -0.4], sink: 0.1, ry: 0.16, veil: 0.16, blur: 0.45, fx: 0.62, size: 1, full: 1, fov: 40 },
+  contact: { cam: [0.2, 2.2, 5.4], look: [0.1, 2.1, 0], lion: [-1.9, 0, -0.2], sink: 0, ry: 0.16, veil: 0.1, blur: 0.25, fx: 0.4, size: 1, full: 1, fov: 40 },
 };
 const SHOTS_M = {
   hero:    { ...HERO_M, lion: [0, 0, 0], sink: 0, ry: 0, veil: 0, blur: 0, fx: 0.48, size: 1, full: 1, fov: 70 },
-  about:   { cam: [0, 2.3, 7.7], look: [0, 2.3, -1], lion: [0, 0, -1.3], sink: -0.62, ry: 0, veil: 0.14, blur: 0.4, fx: 0.4, size: 1.06, full: 0, fov: 42 },
-  skills:  { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [-0.1, 0, -1.3], sink: -0.62, ry: 0.12, veil: 0.14, blur: 0.3, fx: 0.55, size: 1.06, full: 0, fov: 42 },
-  work:    { cam: [0, 2.3, 7.9], look: [0, 2.3, -2], lion: [0, 0, -1.4], sink: -0.62, ry: 0, veil: 0.16, blur: 0.5, fx: 0.62, size: 1.06, full: 0, fov: 42 },
-  contact: { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [-0.1, 0, -1.4], sink: -0.95, ry: 0, veil: 0.1, blur: 0.3, fx: 0.45, size: 1.1, full: 0, fov: 42 },
+  about:   { cam: [0, 2.3, 7.7], look: [0, 2.3, -1], lion: [0, 0, -1.3], sink: -0.62, ry: 0, veil: 0.14, blur: 0.4, fx: 0.4, size: 1, full: 1, fov: 42 },
+  skills:  { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [-0.1, 0, -1.3], sink: -0.62, ry: 0.12, veil: 0.04, blur: 0.06, fx: 0.55, size: 1, full: 1, fov: 66 },
+  work:    { cam: [0, 2.3, 7.9], look: [0, 2.3, -2], lion: [0, 0, -1.4], sink: -0.62, ry: 0, veil: 0.16, blur: 0.5, fx: 0.62, size: 1, full: 1, fov: 42 },
+  contact: { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [-0.1, 0, -1.4], sink: -0.95, ry: 0, veil: 0.1, blur: 0.3, fx: 0.45, size: 1, full: 1, fov: 42 },
 };
 const KEYS = ["hero", "about", "skills", "work", "contact"];
 
@@ -39,28 +40,43 @@ const KEYS = ["hero", "about", "skills", "work", "contact"];
 // camera glides with him. Each stop (plan metres): where Kai stands (k), what the camera looks across to (f),
 // how far back the camera is (d) and how far to his right it aims (s), so he stays on the left with the words on
 // the right (phones centre him above the words). h / lh: camera and aim height (world units).
+// What we build happens in front of the studio's video wall, which switches to each skill as Kai presents it.
+// Stops are in world units around the wall: the camera faces the wall square on (WALL_N is its facing), Kai stands
+// whole on the floor in front of it, a little to the left. cd/ct: camera distance from the wall and sideways shift,
+// ch: camera height, ly: aim height, kd/kt: Kai's distance from the wall and sideways shift (+ = screen left).
+const WALL_C = new THREE.Vector3(-0.21, 0, -17.2), WALL_N = new THREE.Vector3(0.73, 0, 0.68).normalize();
+const WALL_T = new THREE.Vector3(-WALL_N.z, 0, WALL_N.x);
 const TOUR = [
-  { k: [-1.7, 1.0], f: [-6.2, 7.2], d: 3.0, s: 1.0, h: 2.2, lh: 3.0 },    // AI agents: the video wall and the Kinetix sign
-  { k: [-0.5, 1.7], f: [0.2, 7.0], d: 2.9, s: 1.0, h: 2.4, lh: 2.0 },     // automation: the desks, people at work
-  { k: [0.7, 1.4], f: [1.2, 9.6], d: 2.8, s: 0.95, h: 2.2, lh: 2.2 },     // full-stack: the screen table and the screens
-  { k: [2.0, 0.4], f: [4.2, 12.0], d: 3.1, s: 1.0, h: 1.2, lh: 4.2 },     // 3D on the web: looking up at the balconies and pods
-  { k: [0.2, 0.0], f: [0.4, 8.0], d: 3.3, s: 1.05, h: 3.7, lh: 1.7 },      // growth: up high, the whole floor joined up below
+  { cd: 8.6, ct: -2.4, ch: -0.5, ly: 3.4, kd: 1.4, kt: 3.0 },    // AI agents
+  { cd: 8.8, ct: -2.9, ch: -0.3, ly: 3.5, kd: 1.6, kt: 2.7 },    // automation
+  { cd: 8.4, ct: -2.2, ch: -0.6, ly: 3.3, kd: 1.3, kt: 3.2 },    // full-stack
+  { cd: 8.6, ct: -3.1, ch: -0.8, ly: 3.7, kd: 1.4, kt: 2.9 },    // 3D on the web: low, looking up
+  { cd: 8.9, ct: -2.6, ch: 0.0, ly: 3.2, kd: 1.6, kt: 3.1 },     // growth
 ];
+const TOUR_M = { kd: 2.0, kt: 0.55, ch: -0.6, ly: 3.7 };    // phones: Kai nearer the camera, in front of the wall's lower left
+const wallStop = (st, narrow) => {
+  const kd = narrow ? TOUR_M.kd : st.kd, kt = narrow ? TOUR_M.kt : st.kt;
+  const cam = WALL_C.clone().addScaledVector(WALL_N, st.cd).addScaledVector(WALL_T, st.ct * (narrow ? 0.45 : 1)).setY(narrow ? TOUR_M.ch + st.ch * 0.3 : st.ch);
+  const look = WALL_C.clone().addScaledVector(WALL_T, narrow ? st.ct * 0.2 : st.ct * 0.4 + 1.1).setY(narrow ? TOUR_M.ly : st.ly);   // desktop: the wall right of centre, Kai on the left
+  const lion = WALL_C.clone().addScaledVector(WALL_N, kd).addScaledVector(WALL_T, kt);
+  const face = Math.atan2(cam.x - lion.x, cam.z - lion.z);
+  return { cam, look, lion, face: face - 0.35 };    // turned a little toward the wall he is presenting
+};
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const tourStop = (st, narrow) => {
   const K = fromPlan(st.k[0], st.k[1]).setY(0), F = fromPlan(st.f[0], st.f[1]).setY(0);
   const dir = F.clone().sub(K).normalize(), right = new THREE.Vector3(-dir.z, 0, dir.x);
-  const d = (narrow ? 1.33 : 1) * st.d * 2, side = narrow ? 0 : st.s * 2;
+  const d = (narrow ? st.nd || 1.33 : 1) * st.d * 2, side = narrow ? 0 : st.s * 2;
   const cam = K.clone().addScaledVector(dir, -d).addScaledVector(right, side).setY(narrow ? st.h + 0.1 : st.h);
-  const look = K.clone().addScaledVector(dir, 2).addScaledVector(right, side).setY(narrow ? st.lh + 0.2 : st.lh);
+  const look = K.clone().addScaledVector(dir, 2).addScaledVector(right, side).setY(narrow ? (st.nlh ?? st.lh + 0.2) : st.lh);
   const face = Math.atan2(cam.x - K.x, cam.z - K.z);
   return { cam, look, lion: K, face: wrapA(face + (narrow ? 0 : 0.18)) };
 };
 // the other sections get a spot of their own too, so scrolling the page is a walk through the studio
 const SPOTS = {
-  about:   { k: [-0.6, 0.3], f: [3.8, 8.6], d: 3.0, s: 1.0, h: 2.3, lh: 2.6 },    // across to the tree, the lounge and the pods
-  work:    { k: [-1.2, 1.4], f: [-0.6, 9.0], d: 3.1, s: 1.45, h: 2.3, lh: 2.3 },   // the desks, the screens and people at work
-  contact: { k: [-1.5, 0.8], f: [-6.2, 7.2], d: 3.0, s: 1.0, h: 2.2, lh: 3.0 },   // back to the Kinetix AI sign and the video wall
+  about:   { k: [-0.6, 0.3], f: [3.8, 8.6], d: 4.3, s: 1.6, h: 1.0, lh: 0.9, nd: 1.6, nlh: -1.6 },    // across to the tree, the lounge and the pods
+  work:    { k: [-1.2, 1.4], f: [-0.6, 9.0], d: 4.4, s: 2.1, h: 1.0, lh: 0.9, nd: 1.6, nlh: -1.6 },   // the desks, the screens and people at work
+  contact: { k: [-1.5, 0.8], f: [-6.2, 7.2], d: 4.3, s: 1.6, h: 1.0, lh: 1.2, nd: 1.9, nlh: -2.3 },   // back to the Kinetix AI sign and the video wall
 };
 const spotCache = new Map();
 const spotShot = (base, key, narrow) => {
@@ -72,7 +88,7 @@ const spotShot = (base, key, narrow) => {
 const tourShot = (base, t, narrow) => {
   const n = TOUR.length, i = Math.max(0, Math.min(n - 2, Math.floor(t))), raw = Math.max(0, Math.min(1, t - i));
   const f = raw * raw * (3 - 2 * raw);
-  const a = tourStop(TOUR[i], narrow), b = tourStop(TOUR[i + 1], narrow);
+  const a = wallStop(TOUR[i], narrow), b = wallStop(TOUR[i + 1], narrow);
   const lion = a.lion.clone().lerp(b.lion, f);
   // while walking he faces where he is going, and turns back to the camera as he arrives
   const walkYaw = Math.atan2(b.lion.x - a.lion.x, b.lion.z - a.lion.z);
@@ -92,6 +108,7 @@ export function initStage(canvas, { reduced, mobile }) {
   renderer.setPixelRatio(DPR);
 
   const room = createRoom(renderer, { mobile, ivory: IVORY, reduced });
+  const wall = createWall("img/", { mobile });   // the video wall's live screens for What we build
   const scene = new THREE.Scene();          // the sharp layer: the lion
   const camera = new THREE.PerspectiveCamera(mobile ? 36 : 34, 1, 0.1, 80);
   if (location.search.includes("debug")) window.__studio = {
@@ -100,7 +117,7 @@ export function initStage(canvas, { reduced, mobile }) {
     introAt: (t) => { if (intro) { intro.run = false; intro.t = t; } },   // pin the intro at t seconds
     introState: () => intro && { t: intro.t, run: intro.run, ready: !!intro.ready },
     hideKai: (v = true) => { lion.visible = !v; },
-    floaters: () => F.debug(),
+    floaters: () => F.debug(), decals: () => room.decalInfo(),
     K: () => K, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, progs: renderer.info.programs.map((p) => p.name + ":" + p.cacheKey.slice(0, 40)) }),
     fur: () => K.furShells.map((m) => [m.visible, m.geometry.index.count, !!m.parent, m.material.type]).slice(0, 2).concat([K.furShells.length]),
     kaiPose: () => ({ yaw: +lion.rotation.y.toFixed(2), at: lion.position.toArray().map((x) => +x.toFixed(2)), cam: camera.position.toArray().map((x) => +x.toFixed(2)) }),
@@ -276,6 +293,10 @@ export function initStage(canvas, { reduced, mobile }) {
     K.setWalk(Math.min(1, speed * 0.6));
     const inSkills = S.skills > 0.6;
     K.setSkill(inSkills && state.step >= 0 ? state.step : 4);
+    // the video wall shows the skill Kai is presenting while the section is on screen
+    wall.set(Math.max(0, state.step), S.skills > 0.35 && !intro);
+    wall.update(rawDt);
+    room.setWallMap(wall.active ? wall.texture : null);
 
     // where the lion looks: the cursor; when idle, around the room, or at the skill text
     let lx = 0, ly = 0;
@@ -408,7 +429,7 @@ export function initStage(canvas, { reduced, mobile }) {
     renderer.autoClear = true;
     // focus the lens on Kai's face; the hero is shot like a portrait, the sections a little deeper
     K.head.getWorldPosition(proj);
-    room.setFocus(Math.max(1, proj.distanceTo(camera.position)), reduced ? 0.25 : THREE.MathUtils.lerp(0.55, 0.38, S.hero));
+    room.setFocus(Math.max(1, proj.distanceTo(camera.position)), (reduced ? 0.25 : THREE.MathUtils.lerp(0.55, 0.38, S.hero)) * (1 - 0.85 * S.skills));   // the video wall stays sharp
     room.render(camera, cur.veil, cur.blur, cur.fx, rawDt);
     renderer.autoClear = false; renderer.clearDepth();
     renderer.render(scene, camera);
@@ -468,7 +489,7 @@ export function initStage(canvas, { reduced, mobile }) {
     playIntro() { if (intro && intro.ready && !window.__introHold) intro.run = true; },
     get health() { return health; },
     stop3d() { cancelAnimationFrame(raf); raf = -2; },
-    INTRO_LINES: LINES, INTRO_CUT: CUT,
+    INTRO_LINES: LINES, INTRO_CUT: CUT, INTRO_TOTAL: INTRO,
     // when main.js builds each piece of the page: one per lamp, then the headline at sunrise, the rest as the orb forms
     INTRO_BEATS: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => CUT + 0.15 + i * 0.16),
     get introReady() { return !!(intro && intro.ready); },

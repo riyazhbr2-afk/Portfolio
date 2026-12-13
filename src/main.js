@@ -253,7 +253,7 @@ if (!reduced) {
       if (!sound) synth.cancel(); else if (lineI >= 0 && lineEl.classList.contains("on")) speak(lines[lineI][2]);
     });
     stage.intro((t, total) => {
-      intro.classList.add("live");                                // Skip shows only once the intro is playing
+      if (t > 0) intro.classList.add("live");                     // playing: the spinner goes, Sound on appears
       bar.style.width = (t / total) * 100 + "%";
       intro.classList.toggle("late", t > cut);                     // the page is building: the buttons step aside
       // captions
@@ -269,18 +269,26 @@ if (!reduced) {
     }).then(finish);
     $("#intro-skip").addEventListener("click", () => stage.skipIntro());
     window.addEventListener("keydown", (e) => { if (e.key === "Escape") stage.skipIntro(); });
-    // the intro plays only once the studio and Kai are loaded AND the device draws them smoothly (about 18 frames
-    // a second or better); until then the poster shows. If that isn't so within 5 s, skip it and show the hero.
-    // (finish() doesn't depend on the render loop, so the hero appears even if 3D stalls)
-    const t0 = performance.now();
+    // the intro plays once the studio and Kai have loaded (up to 15 s on a slow connection, with the
+    // spinner showing) AND the device draws them smoothly; a device that can't, after 3 s of trying,
+    // goes straight to the hero. Once it is playing it is never cut short: the safety net then waits
+    // for its full length. (finish() doesn't depend on the render loop, so the hero appears even if 3D stalls)
+    const t0 = performance.now(), total = (stage.INTRO_TOTAL || 14) * 1000;
+    let readyAt = 0, started = false;
+    const skipNow = () => { if (!done) { stage.skipIntro(); finish(); } };
     const gate = setInterval(() => {
       if (done || root.classList.contains("no3d")) return clearInterval(gate);
-      const h = stage.health;
-      if (stage.introReady && h.good >= 15 && h.ms < 55) { clearInterval(gate); root.classList.add("live3d"); stage.playIntro(); return; }
+      const now = performance.now(), h = stage.health;
       if (stage.introReady && window.__introHold) { clearInterval(gate); root.classList.add("live3d"); return; }   // test hook
-      if (performance.now() - t0 > 5000) { clearInterval(gate); stage.skipIntro(); finish(); }
+      if (stage.introReady && !readyAt) readyAt = now;
+      if (readyAt && ((h.good >= 12 && h.ms < 70) || window.__introForce)) {   // (__introForce: a test hook)
+        clearInterval(gate); started = true; root.classList.add("live3d"); stage.playIntro();
+        setTimeout(skipNow, total + 5000);               // the intro's own length plus a margin
+        return;
+      }
+      if ((readyAt && now - readyAt > 3000) || (!readyAt && now - t0 > 15000)) { clearInterval(gate); skipNow(); }
     }, 200);
-    setTimeout(() => { if (!done && !window.__introHold) { stage.skipIntro(); finish(); } }, 18000);   // whatever happens, the hero is up by 18 s
+    setTimeout(() => { if (!started && !window.__introHold) skipNow(); }, 20000);   // never stuck on the spinner
   }
 }
 

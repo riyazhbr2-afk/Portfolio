@@ -311,6 +311,29 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
   let signReady = false;
   return {
     scene,
+    // the video wall: swap in a live texture (What we build) or put its usual dashboard back (null)
+    setWallMap(tex) {
+      const d = decals.find((x) => x.o.name === "videowall"); if (!d) return;
+      if (!d.orig) d.orig = d.m.map;
+      const want = tex || d.orig;
+      if (d.m.map !== want) { d.m.map = want; d.m.needsUpdate = true; }
+    },
+    decalInfo() {
+      return decals.map((d) => {
+        const b = new THREE.Box3().setFromObject(d.o), c = b.getCenter(new THREE.Vector3()), z = b.getSize(new THREE.Vector3());
+        const n = new THREE.Vector3(), g = d.o.geometry, P = g.attributes.position, ix = g.index;
+        const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+        const tri = ix ? ix.count / 3 : P.count / 3;
+        for (let t = 0; t < tri; t++) {
+          const i0 = ix ? ix.getX(t * 3) : t * 3, i1 = ix ? ix.getX(t * 3 + 1) : t * 3 + 1, i2 = ix ? ix.getX(t * 3 + 2) : t * 3 + 2;
+          A.fromBufferAttribute(P, i0).applyMatrix4(d.o.matrixWorld); B.fromBufferAttribute(P, i1).applyMatrix4(d.o.matrixWorld); C.fromBufferAttribute(P, i2).applyMatrix4(d.o.matrixWorld);
+          n.add(B.sub(A).cross(C.sub(A)));
+        }
+        n.normalize();
+        const img = d.m.map && d.m.map.image;
+        return [d.o.name, c.toArray().map((x) => +x.toFixed(2)), z.toArray().map((x) => +x.toFixed(2)), n.toArray().map((x) => +x.toFixed(2)), img ? [img.width, img.height] : null];
+      });
+    },
     // the logo's rectangle on screen in pixels (null before the studio loads, or when it is behind the camera)
     signRect(cam) {
       const d = decals.find((x) => x.o.name === "sign"); if (!d) return null;
