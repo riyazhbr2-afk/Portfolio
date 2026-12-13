@@ -10,11 +10,9 @@ import { initChat } from "./chat.js";
    ================================================================ */
 const SITE = {
   name: "Kinetix AI",
-  email: "you@example.com",       // TODO: the email to show
-  links: [                        // TODO: your profiles (remove any you don't use)
-    { label: "LinkedIn", href: "https://www.linkedin.com/" },
+  phone: "+91 73489 90242",       // shown as written; the links use the digits
+  links: [
     { label: "GitHub", href: "https://github.com/riyazhbr2-afk" },
-    { label: "X", href: "https://x.com/" },
   ],
 };
 
@@ -37,8 +35,9 @@ const STACK = ["Next.js", "React 19", "React Three Fiber", "Tailwind CSS", "Post
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 document.querySelectorAll('[data-site="name"]').forEach((el) => (el.textContent = SITE.name));
-document.querySelectorAll('[data-site="email"]').forEach((el) => (el.textContent = SITE.email));
-$("#mail-btn").href = "mailto:" + SITE.email;
+const tel = SITE.phone.replace(/[^\d+]/g, "");
+document.querySelectorAll('[data-site="phone"]').forEach((el) => { el.textContent = SITE.phone; el.href = "tel:" + tel; });
+$("#wa-btn").href = "https://wa.me/" + tel.replace("+", "") + "?text=" + encodeURIComponent("Hi, I saw your portfolio and would like to talk about automating some work.");
 $("#links").innerHTML = SITE.links.map((l) => `<li><a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a></li>`).join("");
 $("#year").textContent = new Date().getFullYear();
 $("#turn-steps").innerHTML = SKILLS.map((s) => `<li><h3>${s.t.split(" ").map((w) => `<span class="tm"><span class="tw">${esc(w)}</span></span>`).join(" ")}</h3><p>${esc(s.d)}</p></li>`).join("");
