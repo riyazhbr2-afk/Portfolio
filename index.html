@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kai, by Kinetix AI</title>
+<meta name="claude:search" content="An interactive 3D portfolio for an AI product builder, hosted by Kai, a lion in a cream tuxedo jacket, sunglasses and orange sneakers whose head and eyes follow the cursor. Kai stands in a sunlit penthouse studio with an arched glass roof and a city view at golden hour, and walks to a new spot in the room as you scroll; the room softens behind an ivory veil under the later sections. In the later sections Kai talks with his hands like a presenter, through five skills, a Kinetix AI case study and a contact section. Ivory, ink and orange. Similar to a 3D mascot landing page or interactive developer portfolio.">
+<meta name="description" content="Meet Kai. An interactive 3D portfolio of AI agents, workflow automation, full-stack products and 3D on the web.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+  <script type="module" crossorigin src="./assets/index-DSPFqVMe.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CGdVk7l-.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<!-- one 3D stage for the whole page; see-through sections reveal it -->
+<canvas id="stage" aria-hidden="true"></canvas>
+<picture id="poster" aria-hidden="true"><source media="(max-width: 760px)" srcset="img/lion/still-m.webp"><img src="img/lion/still.webp" alt="" width="1600" height="1000"></picture>
+<div class="loader" id="loader" aria-hidden="true"><span></span></div>
+
+<!-- INTRO: the studio's lamps click on; Kai, whole, waves, introduces himself and Kinetix AI by the
+     sign and the video wall, walks up to his place; the view smears into the page, which builds itself -->
+<div class="intro" id="intro" role="dialog" aria-label="Intro">
+  <p class="intro-line" id="intro-line" aria-live="polite"><span class="who">Kai</span><span class="say" id="intro-say"></span></p>
+  <div class="intro-ui">
+    <button class="intro-btn" id="intro-sound" type="button" aria-pressed="false">Sound on</button>
+    <button class="intro-btn" id="intro-skip" type="button">Skip intro</button>
+  </div>
+  <div class="intro-bar" aria-hidden="true"><i id="intro-progress"></i></div>
+</div>
+
+<header class="top">
+  <a class="mark" href="#hero"><b>Kai</b><span>by <span data-site="name">Kinetix AI</span></span></a>
+  <nav aria-label="Main">
+    <a href="#skills">Skills</a>
+    <a href="#work">Work</a>
+    <a href="#contact">Contact</a>
+  </nav>
+</header>
+
+<main id="main">
+
+  <!-- HERO: Kai the lion stands in the middle of the studio -->
+  <section class="hero see" id="hero" aria-labelledby="hero-title">
+    <picture class="fallback"><source media="(max-width: 760px)" srcset="img/lion/still-m.webp"><img class="hero-fallback" src="img/lion/still.webp" alt="Kai, a lion in a cream tuxedo jacket and glasses, standing in front of the Kinetix AI logo in the bright white studio" width="1600" height="1000"></picture>
+    <div class="hero-copy">
+      <p class="hero-hi">Hi, I'm Kai. <span data-site="name">Kinetix AI</span> built me.</p>
+      <h1 id="hero-title">AI that does the busywork</h1>
+    </div>
+    <div class="hero-side">
+      <p>Agents, automations and the products around them, so a business spends its hours on customers, not copy-paste.</p>
+      <div class="hero-cta">
+        <a class="btn btn-amber" href="#work">See the work</a>
+        <a class="btn btn-ghost" href="#contact">Get in touch</a>
+      </div>
+    </div>
+    <p class="hint" id="hint">Move your cursor. Kai is watching. Click Kai to say hi.</p>
+  </section>
+
+  <!-- ABOUT: solid band, words light up as you scroll -->
+  <section class="about band solid" aria-label="About">
+    <p class="about-text" id="about-text">I turn slow, manual work into systems that run on their own. A lead fills in a form, an AI agent qualifies it, the CRM updates, the right person is told, and a weekly report writes itself. I design those systems, build them end to end, and make the website that brings the leads in.</p>
+  </section>
+
+  <!-- SKILLS: Kai explains each skill with his hands as you scroll -->
+  <section class="turn see" id="skills" aria-labelledby="skills-title">
+    <div class="turn-pin">
+      <div class="turn-head">
+        <h2 id="skills-title">What we build</h2>
+        <p class="turn-hint">Keep scrolling, Kai shows each one</p>
+      </div>
+      <div class="turn-stage fallback" aria-hidden="true">
+        <img src="img/lion/still.webp" alt="" width="1600" height="1000" loading="lazy">
+      </div>
+      <div class="turn-copy">
+        <ol class="turn-steps" id="turn-steps"></ol>
+        <div class="turn-dots" id="turn-dots" aria-hidden="true"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- WORK: solid band -->
+  <section class="work band solid" id="work" aria-labelledby="work-title">
+    <div class="wrap">
+      <h2 id="work-title">Featured work</h2>
+      <article class="case">
+        <div class="case-copy">
+          <h3>Kinetix AI</h3>
+          <p class="case-lead">A marketing site and an internal CRM for an automation studio. The site offers an automation audit; every request lands in a team desk where the team works it from first message to won deal.</p>
+          <h4>What I built</h4>
+          <ul class="built" id="built"></ul>
+          <ul class="stack" id="stack" aria-label="Built with"></ul>
+        </div>
+        <div class="case-shots tilt" aria-label="Screenshots of the Kinetix AI website">
+          <figure class="shot s1"><img src="img/kx-systems.webp" alt="Kinetix AI systems section: One connected system, not another pile of tools, with three service cards" loading="lazy" width="1600" height="694"></figure>
+          <figure class="shot s2"><img src="img/kx-use-cases.webp" alt="Kinetix AI use cases section: before and after cards for three businesses" loading="lazy" width="1600" height="921"></figure>
+          <figure class="shot s3"><img src="img/kx-audit.webp" alt="Kinetix AI automation audit form: Find the hours your business is losing" loading="lazy" width="1600" height="962"></figure>
+        </div>
+      </article>
+      <div class="more">
+        <article class="proj" aria-labelledby="sh-title">
+          <div class="proj-media">
+            <figure class="screen">
+              <video class="loop" src="img/work/superhealth.mp4" poster="img/work/superhealth-hero.webp" muted loop playsinline preload="none" width="960" height="598" aria-label="Walkthrough of the Superhealth Hospitals website: the queue board, the body map with surgery prices, the family VIP pass and doctor booking"></video>
+            </figure>
+            <figure class="phone"><img src="img/work/superhealth-mobile.webp" alt="Superhealth on a phone: Zero-Wait, Fixed-Price Multi-Specialty Care in Bengaluru, with Call emergency and Book a doctor buttons" loading="lazy" width="404" height="878"></figure>
+            <div class="thumbs">
+              <img src="img/work/superhealth-body.webp" alt="Body map: tap a body part to see its surgeries and fixed package prices" loading="lazy" width="1280" height="798">
+              <img src="img/work/superhealth-vip.webp" alt="Family VIP pass with a savings calculator" loading="lazy" width="1280" height="798">
+            </div>
+          </div>
+          <div class="proj-copy">
+            <h3 id="sh-title">Superhealth Hospitals</h3>
+            <p class="case-lead">A website for a multi-specialty hospital in Bengaluru, built on two promises: no waiting and fixed prices. Patients see the price and the queue before they leave home.</p>
+            <h4>What I built</h4>
+            <ul class="built">
+              <li><b>Live queue board:</b> the token being served, who is waiting and the estimated wait, straight from the front desk.</li>
+              <li><b>Body map pricing:</b> tap part of the body to see its department, its surgeries and the fixed package price, with what is and isn't included.</li>
+              <li><b>Family VIP pass:</b> a yearly pass with a savings calculator.</li>
+              <li><b>Doctors and booking:</b> filter by specialty, language or who is in today, then book a slot in three steps.</li>
+              <li><b>Front desk app:</b> staff sign-in, the live queue, walk-in check-in that hands out a token, pass lookup and CSV export.</li>
+            </ul>
+          </div>
+        </article>
+        <article class="proj flip" aria-labelledby="shh-title">
+          <div class="proj-media">
+            <figure class="screen">
+              <video class="loop" src="img/work/safehands.mp4" poster="img/work/safehands-hero.webp" muted loop playsinline preload="none" width="928" height="504" aria-label="Walkthrough of the Safe Hands Hospital website: the 3D hospital hero, departments, doctors and the 3D floor explorer"></video>
+            </figure>
+            <div class="thumbs">
+              <img src="img/work/safehands-floors.webp" alt="3D floor explorer: hover to lift each floor of the hospital" loading="lazy" width="928" height="505">
+              <img src="img/work/safehands-desk.webp" alt="Front desk inbox: a new enquiry with call and WhatsApp confirm buttons and desk notes" loading="lazy" width="928" height="505">
+            </div>
+          </div>
+          <div class="proj-copy">
+            <h3 id="shh-title">Safe Hands Hospital</h3>
+            <p class="case-lead">A website for a neighbourhood multi-specialty hospital in Gurugram, with a 3D hero, booking by form or WhatsApp, and a front desk where every enquiry lands live.</p>
+            <h4>What I built</h4>
+            <ul class="built">
+              <li><b>Interactive 3D hero:</b> a glass hospital that turns with the mouse, with clickable hotspots.</li>
+              <li><b>3D floor explorer:</b> hover to lift each floor and see what is on it.</li>
+              <li><b>Departments and doctors:</b> department drawers, a doctor directory and profile pages with booking.</li>
+              <li><b>Patient guides:</b> checkup packages compared side by side, a cashless insurance guide and a doctor-written health blog.</li>
+              <li><b>Front desk inbox:</b> form and WhatsApp bookings land live; reception confirms them and adds notes.</li>
+            </ul>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONTACT: Kai walks back up front -->
+  <section class="contact see" id="contact" aria-labelledby="contact-title">
+    <img class="fallback contact-fallback" src="img/lion/still.webp" alt="" width="1600" height="1000" loading="lazy">
+    <div class="contact-copy">
+      <h2 id="contact-title">Got busywork you'd like gone?</h2>
+      <p class="contact-sub">Tell us what eats your team's week. Kai and I will tell you what can run on its own.</p>
+      <a class="btn btn-amber btn-big" id="mail-btn" href="mailto:you@example.com">Email me</a>
+      <p class="contact-addr">or write to <span data-site="email">you@example.com</span></p>
+      <ul class="links" id="links"></ul>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>© <span id="year"></span> <span data-site="name">Kinetix AI</span>. Kai is the Kinetix AI character.</p>
+  <a href="#hero">Back to top</a>
+</footer>
+
+</body>
+</html>
