@@ -76,13 +76,13 @@ else {
   root.classList.add("has3d");
   try { stage.renderOnce(); } catch (e) { console.error(e); }
   // the poster gives way once the studio and Kai are drawing (during the intro, the intro decides);
-  // if nothing is drawn within 10 s, switch to the still picture for good
+  // the poster shows meanwhile, so a slow download is fine; only if nothing is drawn within 25 s, switch to the still picture for good
   const t1 = performance.now();
   const watch = setInterval(() => {
     if (root.classList.contains("no3d")) return clearInterval(watch);
     if (stage.health.good >= 3 && !root.classList.contains("intro-on")) root.classList.add("live3d");
     if (root.classList.contains("live3d")) clearInterval(watch);
-    else if (performance.now() - t1 > 10000) { clearInterval(watch); fail3d(); }
+    else if (performance.now() - t1 > 25000) { clearInterval(watch); fail3d(); }
   }, 250);
   requestAnimationFrame(() => $("#loader").classList.add("done"));
   // the studio stays faintly behind every section, so the stage always renders

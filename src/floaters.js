@@ -15,11 +15,12 @@ export function createFloaters() {
   const group = new THREE.Group(); group.name = "floaters";
 
   // materials: dark ink metal, warm ivory, glowing orange (as the orb)
-  const ink = new THREE.MeshStandardMaterial({ color: "#1c1e24", roughness: 0.32, metalness: 0.65 });
-  const ivory = new THREE.MeshStandardMaterial({ color: "#f3ede2", roughness: 0.45, metalness: 0.05 });
-  const orange = new THREE.MeshStandardMaterial({ color: "#ff7a1f", emissive: "#ff6a10", emissiveIntensity: 0.9, roughness: 0.35, metalness: 0.2 });
+  // real materials, lit and reflected by the studio: gunmetal, glazed ceramic, anodised orange
+  const ink = new THREE.MeshPhysicalMaterial({ color: "#2a2d33", roughness: 0.28, metalness: 0.9, clearcoat: 0.4, clearcoatRoughness: 0.2, envMapIntensity: 1.2 });
+  const ivory = new THREE.MeshPhysicalMaterial({ color: "#f4efe6", roughness: 0.4, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.1 });
+  const orange = new THREE.MeshPhysicalMaterial({ color: "#ff6f12", emissive: "#ff5a00", emissiveIntensity: 0.28, roughness: 0.3, metalness: 0.55, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 1.2 });
   const hot = new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffa24a").multiplyScalar(1.4), toneMapped: false });
-  const glass = new THREE.MeshStandardMaterial({ color: "#fff4e6", roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
+  const glass = new THREE.MeshPhysicalMaterial({ color: "#fff6ec", roughness: 0.05, metalness: 0, clearcoat: 1, ior: 1.5, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.6 });
   const glowTex = (() => {
     const c = document.createElement("canvas"); c.width = c.height = 64;
     const g = c.getContext("2d"), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);

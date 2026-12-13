@@ -33,6 +33,7 @@ export const fromPlan = (x, y, z = 0) => new THREE.Vector3(x, z, -y).multiplySca
 const TUCK = {};
 const LIFT = 1.4;                                        // metres the pendants are raised
 const SKY_ROT = Math.PI / 2;
+export const PANO_ROT = SKY_ROT + ROT;   // how the studio's panoramas (sky, Kai's reflections) line up with the room
 const DECALS = { sign: "d_sign.png", videowall: "d_video.jpg", alcovetv: "d_wave.jpg", board0: "d_board.jpg", board1: "d_board.jpg",
   tablescreen: "d_table.jpg", screensA: "scr_code.jpg", screensB: "scr_dash.jpg" };
 const DECAL_TONE = { board0: "#e9e7e2", board1: "#e9e7e2" };   // whiteboards sit in room light, not glowing
@@ -182,7 +183,13 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
   /* ---------- blur and composite ---------- */
   const scale = mobile ? 0.7 : 0.75;      // the hero shows the studio sharp, so it needs real resolution
   const rtA = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: true });
+  rtA.depthTexture = new THREE.DepthTexture(4, 4);          // read back for the lens blur (depth of field)
   const rtB = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
+  const rtC = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });   // the defocused copy
+  const MIRROR = !mobile;
+  const rtM = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: true });     // the floor's reflection
+  const mirrorCam = new THREE.PerspectiveCamera(), floorClip = new THREE.Plane(new THREE.Vector3(0, 1, 0), -FLOOR_Y);
+  const mirrorVP = new THREE.Matrix4(), invVP = new THREE.Matrix4();
   // bloom: the brightest parts (sky, screens, light coves, lamps, the sign) glow softly, as a camera sees them
   const rtG1 = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
   const rtG2 = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
@@ -217,11 +224,15 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
     depthTest: false, depthWrite: false,
   });
   const outMat = new THREE.ShaderMaterial({
-    uniforms: { tex: { value: null }, glow: { value: null }, bloom: { value: BLOOM }, cur: { value: new THREE.Vector3(0.5, 0.5, 0) },
+    uniforms: { tex: { value: null }, soft: { value: null }, depth: { value: null }, near: { value: 0.1 }, far: { value: 80 },
+      focus: { value: 5 }, dof: { value: 0.8 }, haze: { value: 0 }, glow: { value: null }, bloom: { value: BLOOM },
+      mirror: { value: null }, mirrorOn: { value: 0 }, mirrorVP: { value: mirrorVP }, invVP: { value: invVP }, camPos: { value: new THREE.Vector3() }, floorY: { value: FLOOR_Y }, cur: { value: new THREE.Vector3(0.5, 0.5, 0) },
       rip: { value: [new THREE.Vector3(0, 0, 9), new THREE.Vector3(0, 0, 9), new THREE.Vector3(0, 0, 9), new THREE.Vector3(0, 0, 9)] }, time: { value: 0 }, veil: { value: 0 }, ivory: { value: new THREE.Color(ivory) }, dim: { value: 1 }, pool: { value: new THREE.Vector4(0.5, 0.5, 0, 1) },
       lamps: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, asp: { value: 1 } },
     vertexShader: vs,
     fragmentShader: `varying vec2 vUv; uniform sampler2D tex; uniform float veil; uniform vec3 ivory;
+      uniform sampler2D soft, depth; uniform float near, far, focus, dof, haze;
+      uniform sampler2D mirror; uniform float mirrorOn, floorY; uniform mat4 mirrorVP, invVP; uniform vec3 camPos;
       uniform sampler2D glow; uniform float bloom, time;
       uniform vec3 cur;                          // the cursor (x, y in 0..1, strength): a soft warm light that follows it
       uniform vec3 rip[4];                       // clicks: (x, y, age in seconds), a ring of light that runs out across the room
@@ -230,7 +241,24 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
       uniform vec4 lamps[3]; uniform float asp;  // intro: the pendant lamps' pools (x, y, radius, strength)
       vec3 toSRGB(vec3 c){ c = clamp(c, 0., 1.); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
       void main(){
-        vec3 lin = texture2D(tex, vUv).rgb + texture2D(glow, vUv).rgb * bloom;
+        // a real lens: sharp at Kai's distance, softer the further things are behind (or in front of) him
+        float d = texture2D(depth, vUv).r;
+        float z = near * far / (far - d * (far - near));
+        float coc = clamp(abs(1. - focus / z) * dof, 0., .92);
+        float k = max(haze, coc);
+        vec3 lin = mix(texture2D(tex, vUv).rgb, texture2D(soft, vUv).rgb, smoothstep(0., 1., k));
+        // the polished floor: where this pixel is floor, add the room's reflection, stronger at grazing angles
+        if (mirrorOn > .5 && d < .9999) {
+          vec4 wp = invVP * vec4(vUv * 2. - 1., d * 2. - 1., 1.); wp /= wp.w;
+          if (abs(wp.y - floorY) < .012) {
+            vec4 m = mirrorVP * vec4(wp.xyz, 1.); vec2 mu = m.xy / m.w * .5 + .5;
+            vec3 v = normalize(camPos - wp.xyz);
+            float fres = .04 + .96 * pow(1. - clamp(v.y, 0., 1.), 5.);
+            float far2 = smoothstep(40., 8., length(camPos - wp.xyz));
+            lin = mix(lin, texture2D(mirror, clamp(mu, .001, .999)).rgb, clamp(fres * .55 + .06, 0., .5) * far2);
+          }
+        }
+        lin += texture2D(glow, vUv).rgb * bloom;
         vec3 c = toSRGB(lin);
         // a photographic finish: a gentle S-curve, slightly cool shadows, warm highlights
         c = c * c * (3. - 2. * c) * .35 + c * .65;
@@ -277,6 +305,7 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
   quad.frustumCulled = false; quadScene.add(quad);
 
   let w0 = 0, h0 = 0;
+  const focus = { dist: 5, amount: 0.8 };
   const camera = new THREE.PerspectiveCamera();
   const signBox = new THREE.Box3(), signPts = Array.from({ length: 8 }, () => new THREE.Vector3());
   let signReady = false;
@@ -296,6 +325,8 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
       return { left: l, top: t, right: r, bottom: bt };
     },
     get ready() { return ready; },
+    // where the lens is focused (world distance from the camera) and how shallow the focus is
+    setFocus(dist, amount) { focus.dist = dist; focus.amount = amount; },
     // test hook (stage exposes it only with ?debug): where each moving thing is on screen, and how it is moving
     hitTest(cam, x, y) {
       cam.updateMatrixWorld(); ray.setFromCamera(new THREE.Vector2(x, y), cam);
@@ -337,7 +368,7 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
     resize(w, h) {
       const bw = Math.max(2, Math.round(w * scale)), bh = Math.max(2, Math.round(h * scale));
       if (bw === w0 && bh === h0) return; w0 = bw; h0 = bh;
-      rtA.setSize(bw, bh); rtB.setSize(bw, bh);
+      rtA.setSize(bw, bh); rtB.setSize(bw, bh); rtC.setSize(bw, bh); rtM.setSize(Math.max(2, bw >> 1), Math.max(2, bh >> 1));
       rtG1.setSize(Math.max(2, bw >> 2), Math.max(2, bh >> 2)); rtG2.setSize(Math.max(2, bw >> 2), Math.max(2, bh >> 2));
     },
     update(t, dt, reduced) {
@@ -396,6 +427,20 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
       }
       interact(camera, dt);
       const prevTone = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
+      if (MIRROR && ready) {
+        // the camera mirrored in the floor plane (y = FLOOR_Y), looking up at the room from below; only what is above the floor
+        mirrorCam.copy(camera);
+        mirrorCam.position.y = 2 * FLOOR_Y - camera.position.y;
+        const lookAt = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).add(camera.position);
+        lookAt.y = 2 * FLOOR_Y - lookAt.y;
+        mirrorCam.up.set(0, 1, 0); mirrorCam.lookAt(lookAt); mirrorCam.updateMatrixWorld(); mirrorCam.updateProjectionMatrix();
+        mirrorVP.multiplyMatrices(mirrorCam.projectionMatrix, mirrorCam.matrixWorldInverse);
+        const clip = renderer.clippingPlanes; renderer.clippingPlanes = [floorClip];
+        renderer.setRenderTarget(rtM); renderer.clear(); renderer.render(scene, mirrorCam);
+        renderer.clippingPlanes = clip;
+      }
+      invVP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert();
+      outMat.uniforms.mirror.value = rtM.texture; outMat.uniforms.mirrorOn.value = MIRROR && ready ? 1 : 0; outMat.uniforms.camPos.value.copy(camera.position);
       renderer.setRenderTarget(rtA); renderer.clear(); renderer.render(scene, camera);
       // bloom from the room (before the background blur, so it doesn't smear with it)
       quad.material = brightMat; brightMat.uniforms.tex.value = rtA.texture; brightMat.uniforms.texel.value.set(1 / w0, 1 / h0);
@@ -408,16 +453,19 @@ export function createRoom(renderer, { mobile, ivory = "#f3ede2", base = "img/",
         blurMat.uniforms.tex.value = rtG2.texture; blurMat.uniforms.dir.value.set(0, sp / gh);
         renderer.setRenderTarget(rtG1); renderer.render(quadScene, quadCam);
       }
-      if (blur > 0.02) {
-        quad.material = blurMat;
-        for (let pass = 0; pass < 2; pass++) {
-          const spread = (pass ? 1.5 : 2.3) * blur;
-          blurMat.uniforms.tex.value = rtA.texture; blurMat.uniforms.dir.value.set(spread / w0, 0);
-          renderer.setRenderTarget(rtB); renderer.render(quadScene, quadCam);
-          blurMat.uniforms.tex.value = rtB.texture; blurMat.uniforms.dir.value.set(0, spread / h0);
-          renderer.setRenderTarget(rtA); renderer.render(quadScene, quadCam);
-        }
+      // the defocused copy (rtC), drawn from the sharp room without touching it, so its depth stays readable
+      quad.material = blurMat;
+      for (let pass = 0; pass < 2; pass++) {
+        const spread = pass ? 2.0 : 3.2;
+        blurMat.uniforms.tex.value = pass ? rtC.texture : rtA.texture; blurMat.uniforms.dir.value.set(spread / w0, 0);
+        renderer.setRenderTarget(rtB); renderer.render(quadScene, quadCam);
+        blurMat.uniforms.tex.value = rtB.texture; blurMat.uniforms.dir.value.set(0, spread / h0);
+        renderer.setRenderTarget(rtC); renderer.render(quadScene, quadCam);
       }
+      outMat.uniforms.soft.value = rtC.texture; outMat.uniforms.depth.value = rtA.depthTexture;
+      outMat.uniforms.near.value = camera.near; outMat.uniforms.far.value = camera.far;
+      outMat.uniforms.focus.value = focus.dist; outMat.uniforms.dof.value = focus.amount;
+      outMat.uniforms.haze.value = THREE.MathUtils.clamp(blur / 1.2, 0, 1);
       for (const r of ripples) r[2] += dt;
       while (ripples.length && ripples[0][2] > 1.6) ripples.shift();
       outMat.uniforms.rip.value.forEach((v, i) => { const r = ripples[ripples.length - 1 - i]; r ? v.set(r[0], r[1], r[2]) : v.set(0, 0, 9); });

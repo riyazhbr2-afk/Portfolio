@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { createKai } from "./kai3d.js";
 import { createFloaters } from "./floaters.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { createRoom, fromPlan } from "./room3d.js";
+import { createRoom, fromPlan, PANO_ROT } from "./room3d.js";
 
 const IVORY = "#f3ede2";
 
@@ -21,17 +21,17 @@ const HERO_D = { cam: P(-0.51, -1.92, 1.2), look: P(-1.88, 2.88, 1.99) };   // c
 const HERO_M = { cam: P(-0.47, -2.12, 1.3), look: P(-2.59, 2.41, 1.3) };   // Kai on the right, the logo beside his head on the left
 const SHOTS = {
   hero:    { ...HERO_D, lion: [0, 0, 0], sink: 0, ry: 0, veil: 0, blur: 0, fx: 0.5, size: 1, full: 1, fov: 38 },
-  about:   { cam: [-0.2, 2.2, 5.4], look: [-0.3, 2.1, -1], lion: [-1.9, 0, -0.6], sink: 0, ry: 0.16, veil: 0.5, blur: 1.4, fx: 0.42, size: 1.16, full: 0, fov: 34 },
+  about:   { cam: [-0.2, 2.2, 5.4], look: [-0.3, 2.1, -1], lion: [-1.9, 0, -0.6], sink: 0, ry: 0.16, veil: 0.12, blur: 0.3, fx: 0.42, size: 1.16, full: 0, fov: 40 },
   skills:  { cam: [0, 2.2, 5.4], look: [0, 2.1, 0], lion: [-1.9, 0, -0.4], sink: 0.2, ry: 0.16, veil: 0.12, blur: 0.25, fx: 0.55, size: 1.16, full: 0, fov: 40 },
-  work:    { cam: [0, 2.3, 6], look: [0, 2.1, -2], lion: [-1.9, 0, -0.4], sink: 2.4, ry: 0.16, veil: 0.55, blur: 1.6, fx: 0.62, size: 1.0, full: 0, fov: 34 },
-  contact: { cam: [0.2, 2.2, 5.4], look: [0.1, 2.1, 0], lion: [-1.9, 0, -0.2], sink: 0, ry: 0.16, veil: 0.4, blur: 1.0, fx: 0.4, size: 1.16, full: 0, fov: 34 },
+  work:    { cam: [0, 2.3, 6], look: [0, 2.1, -2], lion: [-1.9, 0, -0.4], sink: 0.1, ry: 0.16, veil: 0.16, blur: 0.45, fx: 0.62, size: 0.98, full: 0, fov: 40 },
+  contact: { cam: [0.2, 2.2, 5.4], look: [0.1, 2.1, 0], lion: [-1.9, 0, -0.2], sink: 0, ry: 0.16, veil: 0.1, blur: 0.25, fx: 0.4, size: 1.16, full: 0, fov: 40 },
 };
 const SHOTS_M = {
   hero:    { ...HERO_M, lion: [0, 0, 0], sink: 0, ry: 0, veil: 0, blur: 0, fx: 0.48, size: 1, full: 1, fov: 70 },
-  about:   { cam: [0, 2.3, 7.7], look: [0, 2.3, -1], lion: [0, 0, -1.3], sink: 2.6, ry: 0, veil: 0.5, blur: 1.4, fx: 0.4, size: 1.0, full: 0, fov: 36 },
+  about:   { cam: [0, 2.3, 7.7], look: [0, 2.3, -1], lion: [0, 0, -1.3], sink: -0.62, ry: 0, veil: 0.14, blur: 0.4, fx: 0.4, size: 1.06, full: 0, fov: 42 },
   skills:  { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [-0.1, 0, -1.3], sink: -0.62, ry: 0.12, veil: 0.14, blur: 0.3, fx: 0.55, size: 1.06, full: 0, fov: 42 },
-  work:    { cam: [0, 2.3, 7.9], look: [0, 2.3, -2], lion: [0, 0, -1.4], sink: 2.6, ry: 0, veil: 0.55, blur: 1.6, fx: 0.62, size: 1.0, full: 0, fov: 36 },
-  contact: { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [-0.1, 0, -1.4], sink: -0.95, ry: 0, veil: 0.4, blur: 1.0, fx: 0.45, size: 1.1, full: 0, fov: 36 },
+  work:    { cam: [0, 2.3, 7.9], look: [0, 2.3, -2], lion: [0, 0, -1.4], sink: -0.62, ry: 0, veil: 0.16, blur: 0.5, fx: 0.62, size: 1.06, full: 0, fov: 42 },
+  contact: { cam: [0, 2.3, 7.7], look: [0, 2.3, 0], lion: [-0.1, 0, -1.4], sink: -0.95, ry: 0, veil: 0.1, blur: 0.3, fx: 0.45, size: 1.1, full: 0, fov: 42 },
 };
 const KEYS = ["hero", "about", "skills", "work", "contact"];
 
@@ -55,6 +55,18 @@ const tourStop = (st, narrow) => {
   const look = K.clone().addScaledVector(dir, 2).addScaledVector(right, side).setY(narrow ? st.lh + 0.2 : st.lh);
   const face = Math.atan2(cam.x - K.x, cam.z - K.z);
   return { cam, look, lion: K, face: wrapA(face + (narrow ? 0 : 0.18)) };
+};
+// the other sections get a spot of their own too, so scrolling the page is a walk through the studio
+const SPOTS = {
+  about:   { k: [-0.6, 0.3], f: [3.8, 8.6], d: 3.0, s: 1.0, h: 2.3, lh: 2.6 },    // across to the tree, the lounge and the pods
+  work:    { k: [-1.2, 1.4], f: [-0.6, 9.0], d: 3.1, s: 1.45, h: 2.3, lh: 2.3 },   // the desks, the screens and people at work
+  contact: { k: [-1.5, 0.8], f: [-6.2, 7.2], d: 3.0, s: 1.0, h: 2.2, lh: 3.0 },   // back to the Kinetix AI sign and the video wall
+};
+const spotCache = new Map();
+const spotShot = (base, key, narrow) => {
+  const id = key + narrow;
+  if (!spotCache.has(id)) { const a = tourStop(SPOTS[key], narrow); spotCache.set(id, { ...base, cam: a.cam.toArray(), look: a.look.toArray(), lion: a.lion.toArray(), ry: a.face }); }
+  return spotCache.get(id);
 };
 // t runs 0..4 with the scroll; Kai holds at each stop, then walks to the next one
 const tourShot = (base, t, narrow) => {
@@ -89,13 +101,25 @@ export function initStage(canvas, { reduced, mobile }) {
     introState: () => intro && { t: intro.t, run: intro.run, ready: !!intro.ready },
     hideKai: (v = true) => { lion.visible = !v; },
     floaters: () => F.debug(),
+    K: () => K, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, progs: renderer.info.programs.map((p) => p.name + ":" + p.cacheKey.slice(0, 40)) }),
+    fur: () => K.furShells.map((m) => [m.visible, m.geometry.index.count, !!m.parent, m.material.type]).slice(0, 2).concat([K.furShells.length]),
     kaiPose: () => ({ yaw: +lion.rotation.y.toFixed(2), at: lion.position.toArray().map((x) => +x.toFixed(2)), cam: camera.position.toArray().map((x) => +x.toFixed(2)) }),
     // what the pointer at (x, y) will be over once the eased camera has settled there
     hitAt: (x, y) => { const c = camera.clone(); const k = Math.min(1, (cur.cam.distanceTo(cur.lion) / 5.4) ** 2); c.position.set(cur.cam.x + x * PAR_X * k, cur.cam.y + y * PAR_Y * k, cur.cam.z); c.lookAt(cur.look); return room.hitTest(c, x, y); },
   };
+  // Kai is lit and reflected by the studio itself: a Cycles panorama taken from his spot (a neutral room until it loads)
   { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose(); }
-  scene.environmentIntensity = 0.45;
-  const lion = createKai(); scene.add(lion);
+  scene.environmentRotation.set(0, PANO_ROT, 0);
+  new THREE.TextureLoader().load(`img/studio/pano${mobile ? "-m" : ""}.jpg`, (t) => {
+    t.colorSpace = THREE.SRGBColorSpace; t.mapping = THREE.EquirectangularReflectionMapping;
+    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; pm.dispose(); t.dispose();
+  });
+  scene.environmentIntensity = 0.65;
+  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.05;   // a filmic roll-off that keeps his colours true
+  const noShadow = location.search.includes("noshadow");
+  renderer.shadowMap.enabled = !mobile && !noShadow; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const qp = new URLSearchParams(location.search);   // (fur / furlen: only for testing)
+  const lion = createKai("img/", { fur: qp.has("fur") ? +qp.get("fur") : mobile ? 5 : 12, furLen: qp.has("furlen") ? +qp.get("furlen") : 0.014, shadows: !mobile && !noShadow }); scene.add(lion);
   const K = lion.userData;
   const F = createFloaters(); lion.add(F.group);   // gears, chat, funnel, bolt and pipeline around him on the landing page
   let floatShow = 0, hoverFloat = null;
@@ -195,7 +219,7 @@ export function initStage(canvas, { reduced, mobile }) {
   const endIntro = () => {
     const d = intro.done; intro = null;
     room.setDim(1); room.setLamps([]); K.setLight(1); K.setBirth(1); K.setFull(cur.full); K.gesture(null); K.setWalk(0);
-    lion.userData.introYaw = null; scene.environmentIntensity = 0.45; first = true; d && d();
+    lion.userData.introYaw = null; scene.environmentIntensity = 0.65; first = true; d && d();
   };
   const resize = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -213,7 +237,8 @@ export function initStage(canvas, { reduced, mobile }) {
     const rawDt = Math.min(clock.getDelta(), 0.5), dt = Math.min(rawDt, 0.05), t = clock.elapsedTime;
     const narrow = canvas.clientWidth < 760;
     const set = narrow ? SHOTS_M : SHOTS;
-    const S = blend(reduced ? set : { ...set, skills: tourShot(set.skills, state.tour, narrow) });
+    const S = blend({ ...set, about: spotShot(set.about, "about", narrow), work: spotShot(set.work, "work", narrow), contact: spotShot(set.contact, "contact", narrow),
+      skills: reduced ? spotShot(set.skills, "work", narrow) : tourShot(set.skills, state.tour, narrow) });
     const k = first ? 1 : 1 - Math.exp(-4.5 * rawDt);
     first = false;
     cur.cam.lerp(v3.set(...S.cam), k); cur.look.lerp(proj.set(...S.look), k);
@@ -358,7 +383,7 @@ export function initStage(canvas, { reduced, mobile }) {
       room.setDim(light, (proj.x + 1) / 2, (proj.y + 1) / 2, 0.22 * birth * (before ? 1 : 0));
       const kl = Math.min(1, 0.12 + lampSum * 0.1 + 0.88 * sun);
       K.setLight(kl);
-      scene.environmentIntensity = 0.45 * kl;
+      scene.environmentIntensity = 0.65 * kl;
       if (intro.onTime) intro.onTime(t, INTRO);
       if (t >= INTRO) endIntro();
     }
@@ -381,6 +406,9 @@ export function initStage(canvas, { reduced, mobile }) {
     room.pointer(pointer.x, pointer.y, pointer.has && !reduced);
     room.update(t, dt, reduced);
     renderer.autoClear = true;
+    // focus the lens on Kai's face; the hero is shot like a portrait, the sections a little deeper
+    K.head.getWorldPosition(proj);
+    room.setFocus(Math.max(1, proj.distanceTo(camera.position)), reduced ? 0.25 : THREE.MathUtils.lerp(0.55, 0.38, S.hero));
     room.render(camera, cur.veil, cur.blur, cur.fx, rawDt);
     renderer.autoClear = false; renderer.clearDepth();
     renderer.render(scene, camera);

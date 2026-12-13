@@ -19,23 +19,62 @@ const HEAD = [0, 0.72, 0.18];       // the face, for aiming the look
 const ss = (a, b, x) => { const u = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
-export function createKai(base = "img/") {
+// fur: shells of the head (mane, face and ears) grown out along the normals, each layer cut into strands
+const FUR_VS = (n) => `uniform float kShell, kLen;\nvarying vec3 kPos;\n` + n;
+const furCompile = (layer, len, a2c) => (sh) => {
+  if (a2c) sh.fragmentShader = "#define KAI_A2C\n" + sh.fragmentShader;
+  sh.uniforms.kShell = { value: layer }; sh.uniforms.kLen = { value: len };
+  sh.vertexShader = FUR_VS(sh.vertexShader).replace("#include <begin_vertex>", `
+    // long in the mane, short on the face (around the eyes, nose and muzzle)
+    float kL = kLen * mix(.3, 1., smoothstep(.1, .26, length((position.xy - vec2(0., .64)) * vec2(1., 1.15))) * smoothstep(.36, .3, position.z) + .3 * (1. - step(.3, position.z)));
+    vec3 transformed = position + normal * kShell * kL + vec3(0., -1., 0.) * kShell * kShell * kL * .45;   // strands droop a little
+    kPos = position;`);
+  sh.fragmentShader = sh.fragmentShader
+    .replace("#include <common>", "#include <common>\nuniform float kShell, kLen;\nvarying vec3 kPos;\nfloat kHash(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }")
+    .replace("#include <map_fragment>", `#include <map_fragment>
+      {
+        vec3 cc = diffuseColor.rgb;
+        float mx = max(cc.r, max(cc.g, cc.b)), mn = min(cc.r, min(cc.g, cc.b));
+        float sat = (mx - mn) / max(mx, 1e-3);
+        // the mane and the face fur: tawny, not the black shirt, the white jacket or the dark lenses
+        float furry = smoothstep(.5, .62, sat) * smoothstep(.1, .2, mx) * step(cc.b * 1.6, cc.g);   // (linear colour: the white muzzle and jacket stay out)
+        vec3 q = kPos * vec3(900., 640., 900.);                       // fine strands, a millimetre or two apart, longer than wide
+        float strand = kHash(floor(q)) * .85 + kHash(floor(q * .37 + 7.)) * .15;
+        // soft strand edges: with multisampling the alpha becomes coverage (smooth); otherwise a hard cut
+        float cut = kShell * .92 + .06, edge = smoothstep(cut - .05, cut + .05, strand) * step(.5, furry);
+        #ifdef KAI_A2C
+          diffuseColor.a = edge;
+          if (edge < .01) discard;
+        #else
+          if (edge < .5) discard;
+        #endif
+        diffuseColor.rgb *= mix(.82, 1.12, kShell) * mix(.95, 1.05, kHash(floor(q) + 3.));   // shaded roots, lit tips, a varied coat
+      }`);
+};
+
+export function createKai(base = "img/", { fur = 10, furLen = 0.014, shadows = true, smooth = false } = {}) {
   const kai = new THREE.Group(); kai.name = "kai";
   // the model sits in its own group, scaled, with the jacket hem at the group's origin
   const rig = new THREE.Group(); rig.scale.setScalar(S); rig.position.y = -CUT * S; kai.add(rig);
   const head = new THREE.Object3D(); head.position.set(...HEAD); rig.add(head);
   const fade = { value: 1 };          // 1 = waist up (dissolves below the hem), 0 = whole body
   let mesh = null, mat = null, mixer = null, bones = {};
+  const furShells = [];
   const acts = {};
 
   const draco = new DRACOLoader().setDecoderPath(base.replace(/img\/$/, "") + "draco/");
   const ready = new GLTFLoader().setDRACOLoader(draco).loadAsync(base + "kai/kai-rig.gltf.json").then((g) => {
     g.scene.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; if (o.isBone) bones[o.name] = o; });
     if (!mesh) return;
-    mat = mesh.material;
+    // a physical material: a soft sheen on the fur and the suit's cloth, the studio reflected in it
+    { const o = mesh.material;
+      mat = new THREE.MeshPhysicalMaterial({ map: o.map, normalMap: o.normalMap, normalScale: o.normalScale, roughnessMap: o.roughnessMap, metalnessMap: o.metalnessMap,
+        roughness: o.roughness, metalness: o.metalness, sheen: 0.6, sheenRoughness: 0.75, sheenColor: new THREE.Color("#ffe2c2") });
+      mesh.material = mat; o.dispose(); }
     mat.side = THREE.FrontSide;
-    if (mat.map) mat.map.anisotropy = 4;
-    mat.envMapIntensity = 0.55;
+    if (mat.map) mat.map.anisotropy = 8;
+    mat.envMapIntensity = 1.0;
+    mesh.castShadow = shadows; mesh.receiveShadow = shadows;
     // waist up: below the jacket hem he dissolves out (dithered, so he stays opaque and sorted)
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.kFade = fade;
@@ -51,6 +90,21 @@ export function createKai(base = "img/") {
     };
     mat.customProgramCacheKey = () => "kai-rig";
     mesh.frustumCulled = false;
+    // the fur shells: only the triangles of the head and the mane, so the extra layers stay cheap
+    if (fur > 0) {
+      const geo = mesh.geometry, pos = geo.attributes.position, idx = geo.index.array, keep = [];
+      for (let i = 0; i < idx.length; i += 3) if (pos.getY(idx[i]) > 0.3 && pos.getY(idx[i + 1]) > 0.3 && pos.getY(idx[i + 2]) > 0.3) keep.push(idx[i], idx[i + 1], idx[i + 2]);
+      const head = new THREE.BufferGeometry();
+      for (const k in geo.attributes) head.setAttribute(k, geo.attributes[k]);
+      head.setIndex(keep);
+      for (let l = 1; l <= fur; l++) {
+        const m = mat.clone(); m.sheen = 0.9; m.normalMap = null;
+        m.onBeforeCompile = furCompile(l / fur, furLen, smooth); m.customProgramCacheKey = () => "kai-fur" + smooth; m.alphaToCoverage = smooth;
+        const shell = new THREE.SkinnedMesh(head, m); shell.bind(mesh.skeleton, mesh.bindMatrix);
+        shell.frustumCulled = false; shell.renderOrder = l; shell.receiveShadow = shadows;
+        mesh.add(shell); furShells.push(shell);   // a child of the body mesh, so it shares its transform
+      }
+    }
     rig.add(g.scene);
     // the face follows the head bone
     if (bones.head) { head.removeFromParent(); bones.head.add(head); head.position.set(0, 0, 0); bones.head.updateMatrixWorld(true);
@@ -65,10 +119,14 @@ export function createKai(base = "img/") {
 
   /* ---------- light: a bright, white studio, daylight from the skylight above ---------- */
   const lights = new THREE.Group(); kai.add(lights);
-  const hemi = new THREE.HemisphereLight("#fbfaf7", "#7d7468", 1.3); lights.add(hemi);
-  const key = new THREE.DirectionalLight("#fff4e6", 2.0); key.position.set(2.5, 5, 4); lights.add(key, key.target);
-  const rim = new THREE.DirectionalLight("#dfeaff", 1.6); rim.position.set(-3, 4, -4); lights.add(rim, rim.target);
-  const fill = new THREE.DirectionalLight("#ffe9d6", 0.6); fill.position.set(-4, 1.5, 3); lights.add(fill, fill.target);
+  const hemi = new THREE.HemisphereLight("#fbfaf7", "#8a8174", 0.35); lights.add(hemi);
+  const key = new THREE.DirectionalLight("#fff1df", 2.6); key.position.set(2.2, 6, 3.4); lights.add(key, key.target);
+  const rim = new THREE.DirectionalLight("#e4eeff", 2.2); rim.position.set(-3, 4.5, -4); lights.add(rim, rim.target);
+  const fill = new THREE.DirectionalLight("#ffe9d6", 0.35); fill.position.set(-4, 1.5, 3); lights.add(fill, fill.target);
+  if (shadows) {
+    key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03; key.shadow.radius = 4;
+    Object.assign(key.shadow.camera, { left: -2.4, right: 2.4, top: 2.4, bottom: -2.4, near: 0.5, far: 16 });
+  }
   for (const l of [key, rim, fill]) l.target.position.set(0, 1.2, 0);
 
   /* ---------- the orb (landing page); after the hero it flies into his left hand and goes out ---------- */
@@ -154,7 +212,7 @@ export function createKai(base = "img/") {
                oHover: 0, oHoverT: 0, oKick: 0, olx: 0, oly: 0, olxT: 0, olyT: 0 };
   const orbW = new THREE.Vector3(), orbTmp = new THREE.Vector3();
   kai.userData = {
-    head, ready, cutHeight: 0,
+    head, ready, cutHeight: 0, furShells,
     // 0 = the orb beside him (landing page), 1 = the orb has gone into his hand and he talks with his hands
     setMorph(m) { st.morphT = m; },
     // pointAt: a world-space point on the words he is explaining (he presents toward that side), or null
@@ -179,7 +237,7 @@ export function createKai(base = "img/") {
     setNarrow(b) { st.narrow = b; },
     setRef() {},
     // intro: 0 = only the orb lights him, 1 = the room's light
-    setLight(l) { hemi.intensity = 1.3 * l; key.intensity = 2.0 * l; rim.intensity = 1.6 * l; fill.intensity = 0.6 * l; },
+    setLight(l) { hemi.intensity = 0.35 * l; key.intensity = 2.6 * l; rim.intensity = 2.2 * l; fill.intensity = 0.35 * l; },
     orbWorld(v) { return orb.getWorldPosition(v); },
     // the orb and the cursor: (dx, dy) is the pointer's offset from the orb on screen (-2..2); it leans toward it
     orbLean(dx, dy, over) { st.olxT = THREE.MathUtils.clamp(dx, -1, 1); st.olyT = THREE.MathUtils.clamp(dy, -1, 1); st.oHoverT = over ? 1 : 0; },
